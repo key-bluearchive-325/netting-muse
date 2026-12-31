@@ -185,7 +185,7 @@ private fun NettingApp() {
         lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
             while (true) {
                 liveState.value = sampler.tick()
-                delay(100) // 0.1 s update interval
+                delay(500) // 0.5 s update interval
             }
         }
     }
@@ -318,24 +318,19 @@ private fun Header(liveState: androidx.compose.runtime.State<LiveState>) {
     Row(
         Modifier
             .fillMaxWidth()
-            .padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 10.dp),
+            .padding(start = 20.dp, end = 20.dp, top = 10.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
             Text(
                 "Netting",
                 style = MaterialTheme.typography.headlineMedium.copy(
-                    fontSize = 30.sp,
+                    fontSize = 20.sp,
                     fontWeight = FontWeight.ExtraBold,
                     brush = Brush.horizontalGradient(
                         listOf(Glass.Cyan, Glass.Violet, Glass.Pink)
                     ),
                 ),
-            )
-            Text(
-                "リアルタイム通信量モニター",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
         GlassChip(

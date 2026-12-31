@@ -156,7 +156,7 @@ fun hasUsageAccess(context: Context): Boolean {
 }
 
 // ---------------------------------------------------------------------------
-// Live sampling (0.1 s)
+// Live sampling (0.5 s)
 // ---------------------------------------------------------------------------
 
 class LiveSampler(private val context: Context) {
@@ -193,7 +193,7 @@ class LiveSampler(private val context: Context) {
         prevRx = -1L // re-baseline on next tick
     }
 
-    /** Call every 100 ms. Network/battery details refresh once a second. */
+    /** Call every 500 ms. Network/battery details refresh once a second. */
     fun tick(): LiveState {
         val now = SystemClock.elapsedRealtime()
         val (rx, tx) = readTotals()
@@ -216,13 +216,12 @@ class LiveSampler(private val context: Context) {
             // over the whole gap, not a current speed: show 0 and re-baseline.
             val rawDown = if (dtMs > 2_000) 0.0 else dRx * 8_000.0 / dtMs
             val rawUp = if (dtMs > 2_000) 0.0 else dTx * 8_000.0 / dtMs
-            // Light smoothing: 100 ms samples are bursty, but the display
-            // still updates every 0.1 s and reacts immediately.
+            // Light smoothing over the 0.5 s samples.
             if (firstSample) {
                 smoothDown = rawDown; smoothUp = rawUp; firstSample = false
             } else {
-                smoothDown = 0.45 * rawDown + 0.55 * smoothDown
-                smoothUp = 0.45 * rawUp + 0.55 * smoothUp
+                smoothDown = 0.65 * rawDown + 0.35 * smoothDown
+                smoothUp = 0.65 * rawUp + 0.35 * smoothUp
             }
             if (smoothDown > peakDown) peakDown = smoothDown
             if (smoothUp > peakUp) peakUp = smoothUp
@@ -233,9 +232,9 @@ class LiveSampler(private val context: Context) {
 
         historyDown.addLast(smoothDown)
         historyUp.addLast(smoothUp)
-        while (historyDown.size > 600) { historyDown.removeFirst(); historyUp.removeFirst() }
+        while (historyDown.size > 120) { historyDown.removeFirst(); historyUp.removeFirst() }
 
-        if (tickCount % 10 == 0) {
+        if (tickCount % 2 == 0) {
             cachedNetwork = readNetworkState(context)
             cachedBattery = readBatteryState(context)
         }

@@ -242,7 +242,7 @@ private fun HeroCard(state: LiveState, onResetSession: () -> Unit) {
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.weight(1f),
                 )
-                GlassChip("LIVE ・ 0.1秒更新", accent = Glass.Mint)
+                GlassChip("LIVE ・ 0.5秒更新", accent = Glass.Mint)
             }
             Spacer(Modifier.height(8.dp))
             Text(
@@ -405,7 +405,7 @@ private fun SpeedChart(down: List<Double>, up: List<Double>, modifier: Modifier)
         }
         fun points(values: List<Double>): List<Offset> {
             if (values.isEmpty()) return emptyList()
-            val stepX = size.width / 599f
+            val stepX = size.width / 119f
             val startX = size.width - (values.size - 1) * stepX
             return values.mapIndexed { index, v ->
                 Offset(

@@ -2,9 +2,13 @@ package dev.netting.muse
 
 import android.graphics.drawable.Drawable
 import android.widget.ImageView
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -12,6 +16,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -56,9 +61,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
 /** Per-app usage state, hoisted so the list can share the main screen's
@@ -72,6 +82,8 @@ class AppUsageState {
     var error by mutableStateOf<String?>(null)
     var selected by mutableStateOf<AppUsage?>(null)
     val cache = mutableStateMapOf<Period, List<AppUsage>>()
+    val bucketCache = mutableStateMapOf<Period, List<PeriodBucket>>()
+    var selectedBucket by mutableStateOf<Int?>(null)
 }
 
 @Composable
@@ -82,8 +94,16 @@ fun rememberAppUsageState(liveState: State<LiveState>): AppUsageState {
     val usageAccess by remember {
         androidx.compose.runtime.derivedStateOf { liveState.value.network.usageAccess }
     }
+    LaunchedEffect(state.period) { state.selectedBucket = null }
     LaunchedEffect(state.period, usageAccess, state.refreshKey) {
         if (!usageAccess) return@LaunchedEffect
+        if (!state.bucketCache.containsKey(state.period)) {
+            try {
+                state.bucketCache[state.period] = withContext(Dispatchers.IO) {
+                    queryPeriodBuckets(context, state.period)
+                }
+            } catch (e: Exception) { /* chart stays empty */ }
+        }
         if (state.cache.containsKey(state.period)) return@LaunchedEffect
         state.loading = true
         state.error = null
@@ -141,6 +161,7 @@ fun LazyListScope.appUsageItems(
                 }
                 IconButton(onClick = {
                     state.cache.remove(period)
+                    state.bucketCache.remove(period)
                     state.refreshKey++
                 }) {
                     Icon(Icons.Filled.Refresh, contentDescription = "再集計")
@@ -240,6 +261,19 @@ fun LazyListScope.appUsageItems(
                 }
             }
 
+            item { RealtimeAppsCard(allApps) }
+
+            val buckets = state.bucketCache[period] ?: emptyList()
+            if (buckets.isNotEmpty()) {
+                item {
+                    PeriodBarChart(
+                        buckets = buckets,
+                        selectedIndex = state.selectedBucket ?: buckets.lastIndex,
+                        onSelect = { state.selectedBucket = it },
+                    )
+                }
+            }
+
             item {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -282,7 +316,7 @@ fun LazyListScope.appUsageItems(
                             Text(error!!, color = MaterialTheme.colorScheme.error)
                             Spacer(Modifier.height(8.dp))
                             Button(
-                                onClick = { state.cache.remove(period); state.refreshKey++ },
+                                onClick = { state.cache.remove(period); state.bucketCache.remove(period); state.refreshKey++ },
                                 shape = RoundedCornerShape(50),
                             ) { Text("再試行") }
                         }
@@ -480,6 +514,238 @@ fun AppDetailSheet(app: AppUsage, totalAll: Long, onDismiss: () -> Unit) {
             InfoRow("種別", if (app.isSystem) "システムアプリ" else "ユーザーアプリ")
             Spacer(Modifier.height(14.dp))
             SplitBar(wifi = app.wifiTotal, mobile = app.mobileTotal)
+        }
+    }
+}
+
+/** Apps using the network right now, sampled once a second. */
+@Composable
+fun RealtimeAppsCard(apps: List<AppUsage>) {
+    val context = LocalContext.current
+    val sampler = remember { RealtimeAppSampler(context.applicationContext) }
+    var rows by remember { mutableStateOf<List<RealtimeAppUsage>>(emptyList()) }
+    LaunchedEffect(apps) {
+        while (true) {
+            rows = withContext(Dispatchers.IO) { sampler.sample(apps) }
+            delay(1_000)
+        }
+    }
+    GlassCard(Modifier.fillMaxWidth()) {
+        Column {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                SectionTitle("リアルタイム（アプリ別）", Modifier.weight(1f))
+                GlassChip("LIVE ・ 1秒更新", accent = Glass.Mint)
+            }
+            Spacer(Modifier.height(10.dp))
+            if (rows.isEmpty()) {
+                Text(
+                    "現在通信中のアプリはありません。",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            } else {
+                val maxBps = rows.maxOf { it.totalBps }.coerceAtLeast(1.0)
+                rows.forEach { row ->
+                    val fraction by animateFloatAsState(
+                        targetValue = (row.totalBps / maxBps).toFloat().coerceIn(0.02f, 1f),
+                        label = "realtime-bar",
+                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        AppIcon(
+                            AppUsage(row.uid, row.label, row.packageName, row.isSystem, 0, 0, 0, 0),
+                            size = 34,
+                        )
+                        Spacer(Modifier.width(10.dp))
+                        Column(Modifier.weight(1f)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    row.label,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                Text(
+                                    formatBps(row.totalBps),
+                                    style = MaterialTheme.typography.bodyMedium
+                                        .copy(fontFeatureSettings = "tnum"),
+                                    fontWeight = FontWeight.Bold,
+                                )
+                            }
+                            Spacer(Modifier.height(4.dp))
+                            Box(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .height(7.dp)
+                                    .clip(RoundedCornerShape(50))
+                                    .background(Color.White.copy(alpha = 0.14f))
+                            ) {
+                                Box(
+                                    Modifier
+                                        .fillMaxWidth(fraction)
+                                        .height(7.dp)
+                                        .clip(RoundedCornerShape(50))
+                                        .background(
+                                            Brush.horizontalGradient(
+                                                listOf(Glass.Cyan, Glass.Pink)
+                                            )
+                                        )
+                                )
+                            }
+                            Text(
+                                "↓ ${formatBps(row.downBps)}　↑ ${formatBps(row.upBps)}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(10.dp))
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Tappable period bar chart. Tapping a bar highlights it and shows a
+ * speech-bubble tooltip with its value; tapping another bar switches.
+ */
+@Composable
+fun PeriodBarChart(
+    buckets: List<PeriodBucket>,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit,
+) {
+    val selected = buckets.getOrNull(selectedIndex) ?: return
+    val maxTotal = buckets.maxOf { it.total }.coerceAtLeast(1)
+    GlassCard(Modifier.fillMaxWidth()) {
+        Column {
+            SectionTitle("期間の推移")
+            Spacer(Modifier.height(4.dp))
+            Text(
+                "バーをタップすると数値が表示されます",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(8.dp))
+
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                val barWidth = maxWidth / buckets.size
+                val bubbleWidth = 168.dp
+                val centerX = barWidth * (selectedIndex + 0.5f)
+                val bubbleX = (centerX - bubbleWidth / 2)
+                    .coerceIn(0.dp, (maxWidth - bubbleWidth).coerceAtLeast(0.dp))
+                Column {
+                    // Speech-bubble tooltip
+                    Box(Modifier.fillMaxWidth().height(58.dp)) {
+                        Column(
+                            Modifier
+                                .offset { IntOffset(bubbleX.roundToPx(), 0) }
+                                .width(bubbleWidth)
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(
+                                    Brush.horizontalGradient(
+                                        listOf(Glass.Pink, Glass.Violet)
+                                    )
+                                )
+                                .padding(horizontal = 12.dp, vertical = 8.dp)
+                        ) {
+                            Text(
+                                "${selected.label} ・ ${formatBytes(selected.total)}",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = Color.White,
+                                maxLines = 1,
+                            )
+                            Text(
+                                "Wi-Fi ${formatBytes(selected.wifi)} / モバイル ${formatBytes(selected.mobile)}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = Color.White.copy(alpha = 0.9f),
+                                maxLines = 1,
+                            )
+                        }
+                        // Bubble tail pointing at the selected bar
+                        val tailColor = Glass.Violet
+                        Canvas(
+                            Modifier
+                                .offset { IntOffset(centerX.roundToPx() - 8.dp.roundToPx(), 46.dp.roundToPx()) }
+                                .size(width = 16.dp, height = 10.dp)
+                        ) {
+                            val path = Path().apply {
+                                moveTo(0f, 0f)
+                                lineTo(size.width, 0f)
+                                lineTo(size.width / 2, size.height)
+                                close()
+                            }
+                            drawPath(path, tailColor)
+                        }
+                    }
+
+                    // Bars
+                    Row(
+                        Modifier.fillMaxWidth().height(128.dp),
+                        verticalAlignment = Alignment.Bottom,
+                    ) {
+                        buckets.forEachIndexed { index, bucket ->
+                            val isSelected = index == selectedIndex
+                            val fraction = bucket.total.toFloat() / maxTotal
+                            val barHeight by animateFloatAsState(
+                                targetValue = (fraction * 104f).coerceAtLeast(4f),
+                                label = "period-bar",
+                            )
+                            Column(
+                                Modifier
+                                    .weight(1f)
+                                    .clickable { onSelect(index) }
+                                    .padding(horizontal = 1.5.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Bottom,
+                            ) {
+                                Box(
+                                    Modifier
+                                        .fillMaxWidth(0.78f)
+                                        .height(barHeight.dp)
+                                        .clip(
+                                            RoundedCornerShape(
+                                                topStart = 7.dp, topEnd = 7.dp,
+                                                bottomStart = 3.dp, bottomEnd = 3.dp,
+                                            )
+                                        )
+                                        .background(
+                                            if (isSelected) {
+                                                Brush.verticalGradient(
+                                                    listOf(Glass.Pink, Glass.Violet)
+                                                )
+                                            } else {
+                                                Brush.verticalGradient(
+                                                    listOf(
+                                                        Glass.Cyan.copy(alpha = 0.75f),
+                                                        Glass.Blue.copy(alpha = 0.45f),
+                                                    )
+                                                )
+                                            }
+                                        )
+                                )
+                                Spacer(Modifier.height(5.dp))
+                                val showLabel = buckets.size <= 12 ||
+                                    index % 3 == 0 || index == buckets.lastIndex
+                                Text(
+                                    if (showLabel) bucket.label else "",
+                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
+                                    color = if (isSelected) {
+                                        MaterialTheme.colorScheme.onSurface
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
+                                    fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.Normal,
+                                    maxLines = 1,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 }

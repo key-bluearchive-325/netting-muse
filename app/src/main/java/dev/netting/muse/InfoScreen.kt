@@ -20,6 +20,7 @@ import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
@@ -29,6 +30,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
@@ -67,6 +69,32 @@ fun InfoScreen(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+            }
+        }
+
+        item {
+            val context = LocalContext.current
+            GlassCard(Modifier.fillMaxWidth()) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        SectionTitle("テーマ")
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            if (Glass.pinkTheme) "パステルピンクのグラスモーフィズム"
+                            else "モノクロ（初期設定）",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Switch(
+                        checked = Glass.pinkTheme,
+                        onCheckedChange = { enabled ->
+                            Glass.pinkTheme = enabled
+                            context.getSharedPreferences("netting", android.content.Context.MODE_PRIVATE)
+                                .edit().putBoolean("pink_theme", enabled).apply()
+                        },
+                    )
+                }
             }
         }
 

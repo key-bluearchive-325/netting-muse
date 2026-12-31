@@ -29,6 +29,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -51,29 +53,41 @@ import androidx.compose.ui.unit.dp
  * shapes and components (segmented buttons, buttons, sheets, search field).
  */
 object Glass {
-    // Monochrome by default: every accent is a shade of grey, so the whole
-    // UI (glass, charts, bars, chips) follows from this one palette.
-    val Cyan = Color(0xFFD9D9D9)
-    val Blue = Color(0xFF9E9E9E)
-    val Violet = Color(0xFF757575)
-    val Pink = Color(0xFFBDBDBD)
-    val Mint = Color(0xFFE0E0E0)
-    val Amber = Color(0xFF8A8A8A)
-    val Down = Cyan
-    val Up = Violet
-    val Wifi = Cyan
-    val Mobile = Violet
+    /**
+     * Theme switch. Monochrome is the default; pastel pink glassmorphism
+     * (frosted glass, soft glow, pastel palette with hints of pink, smooth
+     * rounded shapes) can be turned on in settings. Every accent in the UI
+     * reads from here, so flipping this recolours the whole app.
+     */
+    var pinkTheme by mutableStateOf(false)
+
+    val Cyan: Color get() = if (pinkTheme) Color(0xFFFFB7D5) else Color(0xFFD9D9D9)
+    val Blue: Color get() = if (pinkTheme) Color(0xFFC9B8FF) else Color(0xFF9E9E9E)
+    val Violet: Color get() = if (pinkTheme) Color(0xFFF28BB4) else Color(0xFF757575)
+    val Pink: Color get() = if (pinkTheme) Color(0xFFFF8FAB) else Color(0xFFBDBDBD)
+    val Mint: Color get() = if (pinkTheme) Color(0xFFB8EAD9) else Color(0xFFE0E0E0)
+    val Amber: Color get() = if (pinkTheme) Color(0xFFFFD6A5) else Color(0xFF8A8A8A)
+    val Down: Color get() = Cyan
+    val Up: Color get() = Violet
+    val Wifi: Color get() = Cyan
+    val Mobile: Color get() = Violet
 }
 
 @Composable
 fun LiquidBackground(modifier: Modifier = Modifier) {
     val dark = isSystemInDarkTheme()
-    val base = if (dark) {
-        Brush.verticalGradient(
+    val pink = Glass.pinkTheme
+    val base = when {
+        pink && dark -> Brush.verticalGradient(
+            listOf(Color(0xFF241019), Color(0xFF33182A), Color(0xFF241430))
+        )
+        pink -> Brush.verticalGradient(
+            listOf(Color(0xFFFFF5F8), Color(0xFFFFE4EF), Color(0xFFF3E8FF))
+        )
+        dark -> Brush.verticalGradient(
             listOf(Color(0xFF0A0A0A), Color(0xFF161616), Color(0xFF1F1F1F))
         )
-    } else {
-        Brush.verticalGradient(
+        else -> Brush.verticalGradient(
             listOf(Color(0xFFFAFAFA), Color(0xFFF0F0F0), Color(0xFFE6E6E6))
         )
     }

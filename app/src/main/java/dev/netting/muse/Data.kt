@@ -588,3 +588,174 @@ private fun resolveApp(
         mobileRx = u.mobileRx, mobileTx = u.mobileTx,
     )
 }
+
+// ---------------------------------------------------------------------------
+// Period buckets (for the tappable bar chart)
+// ---------------------------------------------------------------------------
+
+data class PeriodBucket(
+    val label: String,
+    val startMs: Long,
+    val endMs: Long,
+    val wifi: Long,
+    val mobile: Long,
+) {
+    val total: Long get() = wifi + mobile
+}
+
+/** Splits the period into bars: 1日=24時間, 1週間=7日, 1ヶ月=15×2日,
+ *  6ヶ月=26週, 1年=12ヶ月. Totals come from querySummaryForDevice. */
+fun queryPeriodBuckets(context: Context, period: Period): List<PeriodBucket> {
+    val now = System.currentTimeMillis()
+    val start = period.startTime(now)
+    val count = when (period) {
+        Period.DAY -> 24
+        Period.WEEK -> 7
+        Period.MONTH -> 15
+        Period.HALF_YEAR -> 26
+        Period.YEAR -> 12
+    }
+    val span = (now - start).coerceAtLeast(1)
+    val nsm = context.getSystemService(Context.NETWORK_STATS_SERVICE) as NetworkStatsManager
+
+    fun deviceTotal(networkType: Int, from: Long, to: Long): Long = try {
+        @Suppress("DEPRECATION")
+        nsm.querySummaryForDevice(networkType, null, from, to)
+            ?.let { it.rxBytes + it.txBytes } ?: 0L
+    } catch (e: Exception) {
+        0L
+    }
+
+    return (0 until count).map { i ->
+        val from = start + span * i / count
+        val to = if (i == count - 1) now else start + span * (i + 1) / count
+        val cal = Calendar.getInstance().apply { timeInMillis = from }
+        val label = when (period) {
+            Period.DAY -> "${cal.get(Calendar.HOUR_OF_DAY)}時"
+            Period.YEAR -> "${cal.get(Calendar.MONTH) + 1}月"
+            else -> "${cal.get(Calendar.MONTH) + 1}/${cal.get(Calendar.DAY_OF_MONTH)}"
+        }
+        @Suppress("DEPRECATION")
+        val wifi = deviceTotal(ConnectivityManager.TYPE_WIFI, from, to)
+        @Suppress("DEPRECATION")
+        val mobile = deviceTotal(ConnectivityManager.TYPE_MOBILE, from, to)
+        PeriodBucket(label, from, to, wifi, mobile)
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Per-app real-time usage
+// ---------------------------------------------------------------------------
+
+data class RealtimeAppUsage(
+    val uid: Int,
+    val label: String,
+    val packageName: String?,
+    val isSystem: Boolean,
+    val downBps: Double,
+    val upBps: Double,
+) {
+    val totalBps: Double get() = downBps + upBps
+}
+
+/**
+ * Estimates each app's current speed. Prefers TrafficStats per-UID counters
+ * (1 s sampling); on devices where those are unsupported for other apps it
+ * falls back to diffing NetworkStats totals over a recent window.
+ */
+class RealtimeAppSampler(private val context: Context) {
+    private var prevUidCounters: Map<Int, Pair<Long, Long>> = emptyMap()
+    private var prevUidTotals: Map<Int, Pair<Long, Long>> = emptyMap()
+    private var prevTimeMs: Long = 0
+    private var uidCountersSupported: Boolean? = null
+    private val smoothed = HashMap<Int, Pair<Double, Double>>()
+
+    fun sample(apps: List<AppUsage>): List<RealtimeAppUsage> {
+        if (apps.isEmpty()) return emptyList()
+        val now = SystemClock.elapsedRealtime()
+        val dtSec = if (prevTimeMs > 0) (now - prevTimeMs) / 1000.0 else 0.0
+
+        val counters = HashMap<Int, Pair<Long, Long>>()
+        var supportedOthers = 0
+        for (app in apps) {
+            @Suppress("DEPRECATION")
+            val rx = TrafficStats.getUidRxBytes(app.uid)
+            @Suppress("DEPRECATION")
+            val tx = TrafficStats.getUidTxBytes(app.uid)
+            if (rx >= 0 && tx >= 0) {
+                counters[app.uid] = rx to tx
+                if (app.uid != Process.myUid()) supportedOthers++
+            }
+        }
+        if (uidCountersSupported == null && apps.size > 1) {
+            uidCountersSupported = supportedOthers > 0
+        }
+
+        val raw = HashMap<Int, Pair<Double, Double>>()
+        if (uidCountersSupported == true) {
+            if (dtSec > 0) {
+                for ((uid, cur) in counters) {
+                    val prev = prevUidCounters[uid] ?: continue
+                    val down = (cur.first - prev.first).coerceAtLeast(0) * 8.0 / dtSec
+                    val up = (cur.second - prev.second).coerceAtLeast(0) * 8.0 / dtSec
+                    raw[uid] = down to up
+                }
+            }
+            prevUidCounters = counters
+        } else {
+            // Fallback: diff NetworkStats totals for the last few minutes.
+            val totals = queryUidTotals(
+                context,
+                System.currentTimeMillis() - 180_000,
+                System.currentTimeMillis(),
+            )
+            if (dtSec > 0 && prevUidTotals.isNotEmpty()) {
+                for ((uid, cur) in totals) {
+                    val prev = prevUidTotals[uid] ?: continue
+                    val down = (cur.first - prev.first).coerceAtLeast(0) * 8.0 / dtSec
+                    val up = (cur.second - prev.second).coerceAtLeast(0) * 8.0 / dtSec
+                    raw[uid] = down to up
+                }
+            }
+            prevUidTotals = totals
+        }
+        prevTimeMs = now
+
+        return apps.map { app ->
+            val (rawDown, rawUp) = raw[app.uid] ?: (0.0 to 0.0)
+            val prev = smoothed[app.uid] ?: (0.0 to 0.0)
+            val down = 0.55 * rawDown + 0.45 * prev.first
+            val up = 0.55 * rawUp + 0.45 * prev.second
+            smoothed[app.uid] = down to up
+            RealtimeAppUsage(app.uid, app.label, app.packageName, app.isSystem, down, up)
+        }.filter { it.totalBps >= 100.0 }
+            .sortedByDescending { it.totalBps }
+            .take(8)
+    }
+
+    private fun queryUidTotals(
+        context: Context,
+        startMs: Long,
+        endMs: Long,
+    ): Map<Int, Pair<Long, Long>> {
+        val nsm = context.getSystemService(Context.NETWORK_STATS_SERVICE) as NetworkStatsManager
+        val byUid = HashMap<Int, Pair<Long, Long>>()
+        for (type in listOf(ConnectivityManager.TYPE_WIFI, ConnectivityManager.TYPE_MOBILE)) {
+            try {
+                @Suppress("DEPRECATION")
+                val stats = nsm.querySummary(type, null, startMs, endMs)
+                val bucket = NetworkStats.Bucket()
+                while (stats.hasNextBucket()) {
+                    stats.getNextBucket(bucket)
+                    val prev = byUid[bucket.uid] ?: (0L to 0L)
+                    byUid[bucket.uid] =
+                        (prev.first + bucket.rxBytes) to (prev.second + bucket.txBytes)
+                }
+                stats.close()
+            } catch (e: Exception) {
+                // Usage access revoked mid-flight; treat as no data.
+            }
+        }
+        return byUid
+    }
+}

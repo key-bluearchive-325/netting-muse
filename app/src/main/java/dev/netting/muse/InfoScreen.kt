@@ -1,0 +1,282 @@
+package dev.netting.muse
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.BatteryChargingFull
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Shield
+import androidx.compose.material.icons.filled.Wifi
+import androidx.compose.material3.Button
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+
+@Composable
+fun InfoScreen(
+    liveState: State<LiveState>,
+    shizukuMessage: String?,
+    onRequestPhonePermission: () -> Unit,
+    onRequestLocationPermission: () -> Unit,
+    onOpenUsageAccess: () -> Unit,
+    onRequestShizuku: () -> Unit,
+    onGrantWithShizuku: () -> Unit,
+) {
+    // Network/battery snapshots refresh once a second; avoid recomposing
+    // this screen on every 0.1 s speed sample.
+    val net by remember { derivedStateOf { liveState.value.network } }
+    val battery by remember { derivedStateOf { liveState.value.battery } }
+    // Live state from Shizuku's binder listeners (see MainActivity).
+    val shizukuRunning = ShizukuHelper.binderAlive
+    val shizukuGranted = ShizukuHelper.permissionGranted
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        item {
+            Column {
+                Text(
+                    "設定",
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.ExtraBold,
+                )
+                Text(
+                    "権限・Shizuku・接続とバッテリーの詳細",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+
+        item {
+            GlassCard(Modifier.fillMaxWidth()) {
+                Column {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        SectionTitle("ネットワーク", Modifier.weight(1f))
+                        GlassChip(net.typeLabel, icon = Icons.Filled.Wifi, accent = Glass.Wifi)
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    InfoRow("接続種別", net.typeLabel + if (net.isVpn) "（VPN経由）" else "")
+                    InfoRow("SSID", net.ssid ?: "—")
+                    InfoRow("モバイル回線", "${net.radioLabel}（${net.radioRaw}）")
+                    InfoRow("キャリア", net.carrier ?: "—")
+                    InfoRow("SIM事業者", net.simOperator ?: "—")
+                    InfoRow("ローミング", if (net.roaming) "中" else "なし")
+                    InfoRow(
+                        "リンク速度 ↓ / ↑",
+                        if (net.linkDownKbps > 0 || net.linkUpKbps > 0)
+                            "${formatBps(net.linkDownKbps * 1000.0)} / ${formatBps(net.linkUpKbps * 1000.0)}"
+                        else "—"
+                    )
+                    InfoRow("インターフェース", net.interfaceName ?: "—")
+                    InfoRow(
+                        "IPアドレス",
+                        net.ipAddresses.joinToString("\n").ifBlank { "—" }
+                    )
+                    InfoRow("DNS", net.dnsServers.joinToString("\n").ifBlank { "—" })
+                    InfoRow("従量制", if (net.isMetered) "はい" else "いいえ")
+                    InfoRow("データセーバー", if (net.dataSaver) "有効" else "無効")
+                }
+            }
+        }
+
+        item {
+            GlassCard(Modifier.fillMaxWidth()) {
+                Column {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        SectionTitle("バッテリー", Modifier.weight(1f))
+                        GlassChip(
+                            if (battery.percent >= 0) "${battery.percent}%" else "—",
+                            icon = Icons.Filled.BatteryChargingFull,
+                            accent = Glass.Mint,
+                        )
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    InfoRow("残量", if (battery.percent >= 0) "${battery.percent}%" else "—")
+                    InfoRow("状態", battery.statusLabel)
+                    InfoRow("電源", battery.pluggedLabel)
+                    InfoRow("温度", battery.temperatureC?.let { "%.1f℃".format(it) } ?: "—")
+                    InfoRow("電圧", battery.voltageV?.let { "%.2fV".format(it) } ?: "—")
+                    InfoRow(
+                        "電流",
+                        battery.currentMa?.let { "$it mA" } ?: "—"
+                    )
+                    InfoRow("健康状態", battery.healthLabel)
+                }
+            }
+        }
+
+        item {
+            GlassCard(Modifier.fillMaxWidth()) {
+                Column {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        SectionTitle("権限", Modifier.weight(1f))
+                        GlassChip("必要な分だけ", icon = Icons.Filled.Lock, accent = Glass.Amber)
+                    }
+                    Spacer(Modifier.height(10.dp))
+
+                    PermissionRow(
+                        title = "使用状況へのアクセス",
+                        description = "アプリ別・今日の使用量の集計に使います。",
+                        granted = net.usageAccess,
+                        buttonText = "設定を開く",
+                        onClick = onOpenUsageAccess,
+                    )
+                    PermissionRow(
+                        title = "電話権限",
+                        description = "4G / 5G（LTE / NR）の判定に使います。",
+                        granted = net.phonePermission,
+                        buttonText = "許可する",
+                        onClick = onRequestPhonePermission,
+                    )
+                    PermissionRow(
+                        title = "位置情報 / 近くのWi-Fi",
+                        description = "Wi-FiのSSID表示にだけ使います（任意）。",
+                        granted = net.locationPermission,
+                        buttonText = "許可する",
+                        onClick = onRequestLocationPermission,
+                    )
+
+                    Spacer(Modifier.height(8.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                "Shizuku（任意）",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                            )
+                            Text(
+                                when {
+                                    !shizukuRunning -> "起動していません。なくても全機能使えます。"
+                                    shizukuGranted -> "接続済み・許可済み。権限をまとめて付与できます。"
+                                    else -> "起動中です。Nettingへの許可が必要です。"
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        GlassChip(
+                            when {
+                                !shizukuRunning -> "未起動"
+                                shizukuGranted -> "許可済み"
+                                else -> "未許可"
+                            },
+                            icon = Icons.Filled.Shield,
+                            accent = if (shizukuGranted) Glass.Mint else Glass.Amber,
+                        )
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        if (shizukuRunning && !shizukuGranted) {
+                            Button(
+                                onClick = {
+                                    onRequestShizuku()
+                                },
+                                shape = RoundedCornerShape(50),
+                            ) { Text("Shizukuに許可をリクエスト") }
+                        }
+                        if (shizukuGranted) {
+                            Button(
+                                onClick = {
+                                    onGrantWithShizuku()
+                                },
+                                shape = RoundedCornerShape(50),
+                            ) { Text("Shizukuで権限を付与") }
+                        }
+                        FilledTonalButton(
+                            onClick = { ShizukuHelper.refreshState() },
+                            shape = RoundedCornerShape(50),
+                        ) { Text("状態を更新") }
+                    }
+                    if (shizukuMessage != null) {
+                        Spacer(Modifier.height(10.dp))
+                        Text(shizukuMessage, style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+        }
+
+        item {
+            GlassCard(Modifier.fillMaxWidth()) {
+                Column {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        SectionTitle("このアプリ", Modifier.weight(1f))
+                        GlassChip("v0.1.1", icon = Icons.Filled.Info, accent = Glass.Violet)
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    InfoRow("アプリ名", "Netting")
+                    InfoRow("パッケージ", "dev.netting.muse")
+                    InfoRow("バージョン", "0.1.1")
+                    InfoRow("更新間隔", "0.1秒")
+                    InfoRow("速度の単位", "bps")
+                    InfoRow("通信プラン設定", "なし")
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        "Nettingにはインターネット権限がありません。" +
+                            "計測データは端末の外に出ません。",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PermissionRow(
+    title: String,
+    description: String,
+    granted: Boolean,
+    buttonText: String,
+    onClick: () -> Unit,
+) {
+    Column(Modifier.padding(vertical = 6.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    title,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                )
+                Text(
+                    description,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            GlassChip(
+                if (granted) "許可済み" else "未許可",
+                accent = if (granted) Glass.Mint else Glass.Pink,
+            )
+        }
+        if (!granted) {
+            Spacer(Modifier.height(8.dp))
+            FilledTonalButton(onClick = onClick, shape = RoundedCornerShape(50)) {
+                Text(buttonText)
+            }
+        }
+    }
+}

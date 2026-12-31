@@ -1,0 +1,418 @@
+package dev.netting.muse
+
+import android.Manifest
+import android.content.Intent
+import android.os.Build
+import android.os.Bundle
+import android.provider.Settings
+import android.telephony.TelephonyCallback
+import android.telephony.TelephonyDisplayInfo
+import android.telephony.TelephonyManager
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.BatteryFull
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Speed
+import androidx.compose.material.icons.filled.Wifi
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Shapes
+import androidx.compose.material3.Text
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.dynamicDarkColorScheme
+import androidx.compose.material3.dynamicLightColorScheme
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import rikka.shizuku.Shizuku
+
+class MainActivity : ComponentActivity() {
+
+    private var telephonyCallback: TelephonyCallback? = null
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        registerDisplayInfoListener()
+        setContent {
+            NettingTheme {
+                NettingApp()
+            }
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // The display-info listener needs READ_PHONE_STATE; retry after the
+        // user grants it (returning from the permission dialog resumes us).
+        if (telephonyCallback == null) registerDisplayInfoListener()
+    }
+
+    override fun onDestroy() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            telephonyCallback?.let { callback ->
+                try {
+                    (getSystemService(TELEPHONY_SERVICE) as TelephonyManager)
+                        .unregisterTelephonyCallback(callback)
+                } catch (e: Exception) { /* already gone */ }
+            }
+        }
+        super.onDestroy()
+    }
+
+    /** 5G NSA shows up as LTE in dataNetworkType; the display-info override
+     *  is what the status bar uses to show "5G". */
+    private fun registerDisplayInfoListener() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+        if (checkSelfPermission(Manifest.permission.READ_PHONE_STATE) !=
+            android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) return
+        try {
+            val callback = object : TelephonyCallback(), TelephonyCallback.DisplayInfoListener {
+                override fun onDisplayInfoChanged(info: TelephonyDisplayInfo) {
+                    RadioState.overrideType = info.overrideNetworkType
+                }
+            }
+            (getSystemService(TELEPHONY_SERVICE) as TelephonyManager)
+                .registerTelephonyCallback(mainExecutor, callback)
+            telephonyCallback = callback
+        } catch (e: Exception) {
+            // Without READ_PHONE_STATE this may fail; radio label falls back
+            // to dataNetworkType once the permission is granted.
+        }
+    }
+}
+
+@Composable
+private fun NettingTheme(content: @Composable () -> Unit) {
+    val context = LocalContext.current
+    val dark = isSystemInDarkTheme()
+    val baseScheme = when {
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && dark ->
+            dynamicDarkColorScheme(context)
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->
+            dynamicLightColorScheme(context)
+        dark -> darkColorScheme()
+        else -> lightColorScheme()
+    }
+    // Material 3 dynamic colour, tinted with the Liquid Glass palette.
+    val scheme = baseScheme.copy(
+        primary = if (dark) Glass.Cyan else Color(0xFF0077B6),
+        onPrimary = if (dark) Color(0xFF04222E) else Color.White,
+        secondary = Glass.Violet,
+        tertiary = Glass.Pink,
+    )
+    MaterialTheme(
+        colorScheme = scheme,
+        shapes = Shapes(
+            extraSmall = RoundedCornerShape(10.dp),
+            small = RoundedCornerShape(14.dp),
+            medium = RoundedCornerShape(20.dp),
+            large = RoundedCornerShape(26.dp),
+            extraLarge = RoundedCornerShape(32.dp),
+        ),
+        content = content,
+    )
+}
+
+private enum class Tab(val label: String, val icon: ImageVector) {
+    MAIN("メイン", Icons.Filled.Speed),
+    SETTINGS("設定", Icons.Filled.Settings),
+}
+
+@Composable
+private fun NettingApp() {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var tab by remember { mutableStateOf(Tab.MAIN) }
+    var shizukuMessage by remember { mutableStateOf<String?>(null) }
+
+    val sampler = remember { LiveSampler(context.applicationContext) }
+    val liveState = remember { mutableStateOf(LiveState()) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    LaunchedEffect(sampler, lifecycleOwner) {
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                liveState.value = sampler.tick()
+                delay(100) // 0.1 s update interval
+            }
+        }
+    }
+
+    val phoneLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { /* state refreshes on the next 1 s snapshot */ }
+    val locationLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { }
+
+    DisposableEffect(Unit) {
+        ShizukuHelper.refreshState()
+        val binderListener = Shizuku.OnBinderReceivedListener {
+            ShizukuHelper.refreshState()
+        }
+        val binderDeadListener = Shizuku.OnBinderDeadListener {
+            ShizukuHelper.refreshState()
+        }
+        try {
+            Shizuku.addBinderReceivedListenerSticky(binderListener)
+            Shizuku.addBinderDeadListener(binderDeadListener)
+        } catch (e: Throwable) { /* Shizuku absent */ }
+        val listener = object : Shizuku.OnRequestPermissionResultListener {
+            override fun onRequestPermissionResult(requestCode: Int, grantResult: Int) {
+                if (requestCode == ShizukuHelper.REQUEST_CODE) {
+                    ShizukuHelper.refreshState()
+                    shizukuMessage = if (grantResult == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                        "Shizukuの許可が得られました。「Shizukuで権限を付与」を押してください。"
+                    } else {
+                        "Shizukuの許可が拒否されました。設定から手動で許可することもできます。"
+                    }
+                }
+            }
+        }
+        try {
+            Shizuku.addRequestPermissionResultListener(listener)
+        } catch (e: Throwable) { /* Shizuku absent */ }
+        onDispose {
+            try {
+                Shizuku.removeRequestPermissionResultListener(listener)
+                Shizuku.removeBinderReceivedListener(binderListener)
+                Shizuku.removeBinderDeadListener(binderDeadListener)
+            } catch (e: Throwable) { /* ignore */ }
+        }
+    }
+
+    val requestPhone = { phoneLauncher.launch(Manifest.permission.READ_PHONE_STATE) }
+    val requestLocation = {
+        val permissions = if (Build.VERSION.SDK_INT >= 33) {
+            arrayOf(
+                Manifest.permission.ACCESS_FINE_LOCATION,
+                Manifest.permission.NEARBY_WIFI_DEVICES,
+            )
+        } else {
+            arrayOf(Manifest.permission.ACCESS_FINE_LOCATION)
+        }
+        locationLauncher.launch(permissions)
+    }
+    val openUsageAccess = {
+        try {
+            context.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
+        } catch (e: Exception) {
+            try {
+                context.startActivity(Intent(Settings.ACTION_SETTINGS))
+            } catch (e2: Exception) { /* nothing else to do */ }
+        }
+    }
+    val grantWithShizuku: () -> Unit = {
+        shizukuMessage = "Shizuku経由で付与中…"
+        scope.launch {
+            shizukuMessage = withContext(Dispatchers.IO) {
+                ShizukuHelper.grantSelfPermissions(context.applicationContext)
+            }
+        }
+    }
+
+    Box(Modifier.fillMaxSize()) {
+        LiquidBackground()
+        Column(
+            Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+        ) {
+            Header(liveState)
+            Box(Modifier.weight(1f)) {
+                AnimatedContent(
+                    targetState = tab,
+                    transitionSpec = {
+                        (fadeIn() + slideInHorizontally { it / 6 }) togetherWith
+                            (fadeOut() + slideOutHorizontally { -it / 6 })
+                    },
+                    label = "tab",
+                ) { current ->
+                    when (current) {
+                        Tab.MAIN -> DashboardScreen(
+                            liveState = liveState,
+                            shizukuMessage = shizukuMessage,
+                            onResetSession = { sampler.resetSession() },
+                            onRequestPhonePermission = requestPhone,
+                            onOpenUsageAccess = openUsageAccess,
+                            onRequestShizuku = { ShizukuHelper.requestPermission() },
+                            onGrantWithShizuku = grantWithShizuku,
+                        )
+                        Tab.SETTINGS -> InfoScreen(
+                            liveState = liveState,
+                            shizukuMessage = shizukuMessage,
+                            onRequestPhonePermission = requestPhone,
+                            onRequestLocationPermission = requestLocation,
+                            onOpenUsageAccess = openUsageAccess,
+                            onRequestShizuku = { ShizukuHelper.requestPermission() },
+                            onGrantWithShizuku = grantWithShizuku,
+                        )
+                    }
+                }
+            }
+            BottomNav(tab) { tab = it }
+        }
+    }
+}
+
+@Composable
+private fun Header(liveState: androidx.compose.runtime.State<LiveState>) {
+    val summary by remember {
+        derivedStateOf {
+            val s = liveState.value
+            Triple(s.network.typeLabel, s.network.radioLabel, s.battery.percent)
+        }
+    }
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(
+                "Netting",
+                style = MaterialTheme.typography.headlineMedium.copy(
+                    fontSize = 30.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    brush = Brush.horizontalGradient(
+                        listOf(Glass.Cyan, Glass.Violet, Glass.Pink)
+                    ),
+                ),
+            )
+            Text(
+                "リアルタイム通信量モニター",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        GlassChip(
+            if (summary.first == "モバイル") "${summary.first} ${summary.second}"
+            else summary.first,
+            icon = Icons.Filled.Wifi,
+            accent = Glass.Wifi,
+        )
+        Spacer(Modifier.width(8.dp))
+        GlassChip(
+            if (summary.third >= 0) "${summary.third}%" else "—",
+            icon = Icons.Filled.BatteryFull,
+            accent = Glass.Mint,
+        )
+    }
+}
+
+@Composable
+private fun BottomNav(selected: Tab, onSelect: (Tab) -> Unit) {
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .navigationBarsPadding()
+            .padding(start = 20.dp, end = 20.dp, top = 6.dp, bottom = 16.dp)
+    ) {
+        GlassCard(
+            Modifier.fillMaxWidth(),
+            radius = 50.dp,
+            contentPadding = PaddingValues(7.dp),
+        ) {
+            Row(Modifier.fillMaxWidth()) {
+                Tab.entries.forEach { item ->
+                    val isSelected = item == selected
+                    Row(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(52.dp)
+                            .clip(RoundedCornerShape(50))
+                            .background(
+                                if (isSelected) {
+                                    Brush.horizontalGradient(
+                                        listOf(
+                                            Glass.Cyan.copy(alpha = 0.55f),
+                                            Glass.Violet.copy(alpha = 0.55f),
+                                            Glass.Pink.copy(alpha = 0.45f),
+                                        )
+                                    )
+                                } else {
+                                    Brush.horizontalGradient(
+                                        listOf(Color.Transparent, Color.Transparent)
+                                    )
+                                }
+                            )
+                            .clickable { onSelect(item) },
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Spacer(Modifier.weight(1f))
+                        Icon(
+                            item.icon,
+                            contentDescription = item.label,
+                            modifier = Modifier.size(21.dp),
+                            tint = if (isSelected) MaterialTheme.colorScheme.onSurface
+                            else MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Spacer(Modifier.width(7.dp))
+                        Text(
+                            item.label,
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = if (isSelected) FontWeight.ExtraBold
+                            else FontWeight.Medium,
+                            color = if (isSelected) MaterialTheme.colorScheme.onSurface
+                            else MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Spacer(Modifier.weight(1f))
+                    }
+                }
+            }
+        }
+    }
+}

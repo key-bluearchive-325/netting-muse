@@ -81,7 +81,7 @@ fun rememberTodayUsage(liveState: State<LiveState>): TodayUsageState {
 }
 
 /** Everything except settings lives on one screen: live speed, connection,
- *  battery, cumulative totals, then the per-app list (see AppsScreen). */
+ *  cumulative totals, then the per-app list (see AppsScreen). */
 fun LazyListScope.homeItems(
     state: LiveState,
     todayState: TodayUsageState,
@@ -90,62 +90,45 @@ fun LazyListScope.homeItems(
     onOpenUsageAccess: () -> Unit,
 ) {
     val net = state.network
-    val battery = state.battery
     val today = todayState.today
         item { HeroCard(state, onResetSession) }
 
         item {
-            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                StatCard(
-                    modifier = Modifier.weight(1f),
-                    icon = if (net.isWifi) Icons.Filled.Wifi else Icons.Filled.WifiOff,
-                    accent = Glass.Wifi,
-                    label = "接続",
-                    value = net.typeLabel,
-                    sub = when {
-                        net.isWifi -> net.ssid ?: "SSID不明"
-                        net.isMobile -> net.carrier ?: "モバイル回線"
-                        else -> if (net.connected) "接続中" else "未接続"
-                    } + if (net.linkDownKbps > 0) "\nリンク ↓${formatBps(net.linkDownKbps * 1000.0)}" else "",
-                )
-                StatCard(
-                    modifier = Modifier.weight(1f),
-                    icon = Icons.Filled.SignalCellularAlt,
-                    accent = Glass.Mobile,
-                    label = "モバイル回線",
-                    value = net.radioLabel,
-                    sub = buildString {
-                        append(net.carrier ?: net.simOperator ?: "キャリア不明")
-                        append("\n").append(net.radioRaw)
-                        if (net.roaming) append(" ・ ローミング中")
-                    },
-                )
-            }
-        }
-
-        item {
-            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                StatCard(
-                    modifier = Modifier.weight(1f),
-                    icon = if (battery.charging) Icons.Filled.BatteryChargingFull
-                    else Icons.Filled.BatteryFull,
-                    accent = Glass.Mint,
-                    label = "電池残量",
-                    value = if (battery.percent >= 0) "${battery.percent}%" else "—",
-                    sub = buildString {
-                        append(battery.statusLabel)
-                        battery.temperatureC?.let { append("\n%.1f℃".format(it)) }
-                        battery.voltageV?.let { append(" ・ %.2fV".format(it)) }
-                    },
-                )
-                StatCard(
-                    modifier = Modifier.weight(1f),
-                    icon = Icons.Filled.Refresh,
-                    accent = Glass.Amber,
-                    label = "セッション累計",
-                    value = formatBytes(state.sessionTotal),
-                    sub = "↓ ${formatBytes(state.sessionDown)}\n↑ ${formatBytes(state.sessionUp)}",
-                )
+            // Connection, mobile radio and session total in one card.
+            GlassCard(Modifier.fillMaxWidth()) {
+                Column {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        SectionTitle("接続", Modifier.weight(1f))
+                        GlassChip(
+                            if (net.isMobile) "${net.typeLabel} ${net.radioLabel}" else net.typeLabel,
+                            icon = if (net.isWifi) Icons.Filled.Wifi else Icons.Filled.SignalCellularAlt,
+                            accent = Glass.Wifi,
+                        )
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    InfoRow(
+                        "接続種別",
+                        net.typeLabel + when {
+                            net.isWifi -> "（${net.ssid ?: "SSID不明"}）"
+                            net.isMobile -> "（${net.carrier ?: "モバイル回線"}）"
+                            else -> if (net.connected) "" else "（未接続）"
+                        }
+                    )
+                    if (net.linkDownKbps > 0) {
+                        InfoRow("リンク速度 ↓", formatBps(net.linkDownKbps * 1000.0))
+                    }
+                    InfoRow(
+                        "モバイル回線",
+                        "${net.radioLabel}（${net.radioRaw}）" +
+                            (net.carrier ?: net.simOperator)?.let { " ・ $it" }.orEmpty() +
+                            if (net.roaming) " ・ ローミング中" else ""
+                    )
+                    InfoRow("セッション累計", formatBytes(state.sessionTotal))
+                    InfoRow(
+                        "　受信 ↓ / 送信 ↑",
+                        "${formatBytes(state.sessionDown)} / ${formatBytes(state.sessionUp)}"
+                    )
+                }
             }
         }
 

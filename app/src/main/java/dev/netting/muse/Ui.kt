@@ -51,14 +51,16 @@ import androidx.compose.ui.unit.dp
  * shapes and components (segmented buttons, buttons, sheets, search field).
  */
 object Glass {
-    val Cyan = Color(0xFF38E1FF)
-    val Blue = Color(0xFF3D7BFF)
-    val Violet = Color(0xFF7C6CFF)
-    val Pink = Color(0xFFFF6EC7)
-    val Mint = Color(0xFF3DFFC0)
-    val Amber = Color(0xFFFFC24D)
+    // Monochrome by default: every accent is a shade of grey, so the whole
+    // UI (glass, charts, bars, chips) follows from this one palette.
+    val Cyan = Color(0xFFD9D9D9)
+    val Blue = Color(0xFF9E9E9E)
+    val Violet = Color(0xFF757575)
+    val Pink = Color(0xFFBDBDBD)
+    val Mint = Color(0xFFE0E0E0)
+    val Amber = Color(0xFF8A8A8A)
     val Down = Cyan
-    val Up = Pink
+    val Up = Violet
     val Wifi = Cyan
     val Mobile = Violet
 }
@@ -68,11 +70,11 @@ fun LiquidBackground(modifier: Modifier = Modifier) {
     val dark = isSystemInDarkTheme()
     val base = if (dark) {
         Brush.verticalGradient(
-            listOf(Color(0xFF071426), Color(0xFF0A1E3C), Color(0xFF160F33))
+            listOf(Color(0xFF0A0A0A), Color(0xFF161616), Color(0xFF1F1F1F))
         )
     } else {
         Brush.verticalGradient(
-            listOf(Color(0xFFDFF3FF), Color(0xFFE9E4FF), Color(0xFFFFE3F3))
+            listOf(Color(0xFFFAFAFA), Color(0xFFF0F0F0), Color(0xFFE6E6E6))
         )
     }
     // Slowly drifting light, like sun through liquid glass. Material 3

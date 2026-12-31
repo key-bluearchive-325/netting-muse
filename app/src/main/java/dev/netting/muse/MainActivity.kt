@@ -312,7 +312,7 @@ private fun Header(liveState: androidx.compose.runtime.State<LiveState>) {
     val summary by remember {
         derivedStateOf {
             val s = liveState.value
-            Triple(s.network.typeLabel, s.network.radioLabel, s.battery.percent)
+            Pair(s.network.typeLabel, s.network.radioLabel)
         }
     }
     Row(
@@ -338,12 +338,6 @@ private fun Header(liveState: androidx.compose.runtime.State<LiveState>) {
             else summary.first,
             icon = Icons.Filled.Wifi,
             accent = Glass.Wifi,
-        )
-        Spacer(Modifier.width(8.dp))
-        GlassChip(
-            if (summary.third >= 0) "${summary.third}%" else "—",
-            icon = Icons.Filled.BatteryFull,
-            accent = Glass.Mint,
         )
     }
 }

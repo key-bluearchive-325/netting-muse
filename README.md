@@ -3,7 +3,7 @@
 Android向けリアルタイム通信量モニター。Liquid Glass × Material 3。
 
 - パッケージ名: `dev.netting.muse`
-- バージョン: `0.1.1` (versionCode 2)
+- バージョン: `0.1.2` (versionCode 3)
 - minSdk 26 / targetSdk 35
 
 ## 機能

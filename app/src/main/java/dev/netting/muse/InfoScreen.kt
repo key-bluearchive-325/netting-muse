@@ -23,6 +23,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
@@ -104,6 +105,30 @@ fun InfoScreen(
                                 label = { Text(kind.label) },
                             )
                         }
+                    }
+                    Spacer(Modifier.height(14.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                "グラデーション",
+                                style = MaterialTheme.typography.bodyLarge,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                            Text(
+                                "初期設定では無効（単色）です",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Switch(
+                            checked = Glass.gradientsEnabled,
+                            onCheckedChange = { enabled ->
+                                Glass.gradientsEnabled = enabled
+                                context.getSharedPreferences(
+                                    "netting", android.content.Context.MODE_PRIVATE
+                                ).edit().putBoolean("gradients", enabled).apply()
+                            },
+                        )
                     }
                 }
             }
@@ -262,12 +287,12 @@ fun InfoScreen(
                 Column {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         SectionTitle("このアプリ", Modifier.weight(1f))
-                        GlassChip("v0.1.3", icon = Icons.Filled.Info, accent = Glass.Violet)
+                        GlassChip("v0.2.0", icon = Icons.Filled.Info, accent = Glass.Violet)
                     }
                     Spacer(Modifier.height(6.dp))
                     InfoRow("アプリ名", "Netting")
                     InfoRow("パッケージ", "dev.netting.muse")
-                    InfoRow("バージョン", "0.1.3")
+                    InfoRow("バージョン", "0.2.0")
                     InfoRow("更新間隔", "0.5秒")
                     InfoRow("速度の単位", "bps")
                     InfoRow("通信プラン設定", "なし")

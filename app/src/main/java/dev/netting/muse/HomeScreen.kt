@@ -265,17 +265,17 @@ private fun HeroCard(state: LiveState, onResetSession: () -> Unit) {
     // Tween the displayed numbers so 0.5 s samples glide instead of jumping.
     val animatedTotal by animateFloatAsState(
         targetValue = state.totalBps.toFloat(),
-        animationSpec = tween(durationMillis = 450, easing = FastOutSlowInEasing),
+        animationSpec = tween(durationMillis = 900, easing = FastOutSlowInEasing),
         label = "total-bps",
     )
     val animatedDown by animateFloatAsState(
         targetValue = state.downBps.toFloat(),
-        animationSpec = tween(durationMillis = 450, easing = FastOutSlowInEasing),
+        animationSpec = tween(durationMillis = 900, easing = FastOutSlowInEasing),
         label = "down-bps",
     )
     val animatedUp by animateFloatAsState(
         targetValue = state.upBps.toFloat(),
-        animationSpec = tween(durationMillis = 450, easing = FastOutSlowInEasing),
+        animationSpec = tween(durationMillis = 900, easing = FastOutSlowInEasing),
         label = "up-bps",
     )
     GlassCard(Modifier.fillMaxWidth(), radius = 32.dp, contentPadding = PaddingValues(22.dp)) {
@@ -287,13 +287,12 @@ private fun HeroCard(state: LiveState, onResetSession: () -> Unit) {
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.weight(1f),
                 )
-                GlassChip("LIVE ・ 0.5秒更新", accent = Glass.Mint)
             }
             Spacer(Modifier.height(8.dp))
             Text(
                 formatBps(animatedTotal.toDouble()),
                 style = MaterialTheme.typography.displayMedium.copy(
-                    fontSize = 44.sp,
+                    fontSize = 30.sp,
                     fontWeight = FontWeight.ExtraBold,
                     fontFeatureSettings = "tnum",
                 ),
@@ -440,7 +439,7 @@ private fun SpeedChart(down: List<Double>, up: List<Double>, modifier: Modifier)
     // Animate the scale so the chart rescales smoothly instead of snapping.
     val animatedMax by animateFloatAsState(
         targetValue = (maxOf(down.maxOrNull() ?: 0.0, up.maxOrNull() ?: 0.0, 1_000.0) * 1.15).toFloat(),
-        animationSpec = tween(durationMillis = 600, easing = FastOutSlowInEasing),
+        animationSpec = tween(durationMillis = 900, easing = FastOutSlowInEasing),
         label = "chart-max",
     )
     Canvas(modifier) {

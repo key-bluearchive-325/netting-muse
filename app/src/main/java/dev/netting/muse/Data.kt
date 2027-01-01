@@ -220,8 +220,8 @@ class LiveSampler(private val context: Context) {
             if (firstSample) {
                 smoothDown = rawDown; smoothUp = rawUp; firstSample = false
             } else {
-                smoothDown = 0.65 * rawDown + 0.35 * smoothDown
-                smoothUp = 0.65 * rawUp + 0.35 * smoothUp
+                smoothDown = 0.4 * rawDown + 0.6 * smoothDown
+                smoothUp = 0.4 * rawUp + 0.6 * smoothUp
             }
             if (smoothDown > peakDown) peakDown = smoothDown
             if (smoothUp > peakUp) peakUp = smoothUp
@@ -757,5 +757,53 @@ class RealtimeAppSampler(private val context: Context) {
             }
         }
         return byUid
+    }
+}
+
+/** Per-app version of [queryPeriodBuckets] for the app detail page. */
+fun queryAppBuckets(context: Context, uid: Int, period: Period): List<PeriodBucket> {
+    val now = System.currentTimeMillis()
+    val start = period.startTime(now)
+    val count = when (period) {
+        Period.DAY -> 24
+        Period.WEEK -> 7
+        Period.MONTH -> 15
+        Period.HALF_YEAR -> 26
+        Period.YEAR -> 12
+    }
+    val span = (now - start).coerceAtLeast(1)
+    val nsm = context.getSystemService(Context.NETWORK_STATS_SERVICE) as NetworkStatsManager
+
+    fun uidTotal(networkType: Int, from: Long, to: Long): Long {
+        var total = 0L
+        try {
+            @Suppress("DEPRECATION")
+            val stats = nsm.querySummary(networkType, null, from, to)
+            val bucket = NetworkStats.Bucket()
+            while (stats.hasNextBucket()) {
+                stats.getNextBucket(bucket)
+                if (bucket.uid == uid) total += bucket.rxBytes + bucket.txBytes
+            }
+            stats.close()
+        } catch (e: Exception) {
+            // No usage access; chart stays at zero.
+        }
+        return total
+    }
+
+    return (0 until count).map { i ->
+        val from = start + span * i / count
+        val to = if (i == count - 1) now else start + span * (i + 1) / count
+        val cal = Calendar.getInstance().apply { timeInMillis = from }
+        val label = when (period) {
+            Period.DAY -> "${cal.get(Calendar.HOUR_OF_DAY)}時"
+            Period.YEAR -> "${cal.get(Calendar.MONTH) + 1}月"
+            else -> "${cal.get(Calendar.MONTH) + 1}/${cal.get(Calendar.DAY_OF_MONTH)}"
+        }
+        @Suppress("DEPRECATION")
+        val wifi = uidTotal(ConnectivityManager.TYPE_WIFI, from, to)
+        @Suppress("DEPRECATION")
+        val mobile = uidTotal(ConnectivityManager.TYPE_MOBILE, from, to)
+        PeriodBucket(label, from, to, wifi, mobile)
     }
 }

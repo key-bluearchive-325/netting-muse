@@ -1,5 +1,12 @@
 package dev.netting.muse
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -33,6 +40,29 @@ fun DashboardScreen(
         derivedStateOf { liveState.value.network.usageAccess }
     }
 
+    AnimatedContent(
+        targetState = appState.selected,
+        transitionSpec = {
+            if (targetState != null) {
+                (slideInHorizontally(tween(350)) { it / 3 } + fadeIn(tween(350)))
+                    .togetherWith(fadeOut(tween(250)))
+            } else {
+                fadeIn(tween(350)).togetherWith(
+                    slideOutHorizontally(tween(350)) { it / 3 } + fadeOut(tween(250))
+                )
+            }
+        },
+        label = "app-detail",
+    ) { selectedApp ->
+        if (selectedApp != null) {
+            AppDetailScreen(
+                app = selectedApp,
+                initialPeriod = appState.period,
+                liveBps = appState.realtimeBps[selectedApp.uid] ?: 0.0,
+                onBack = { appState.selected = null },
+            )
+            return@AnimatedContent
+        }
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 24.dp),
@@ -62,8 +92,5 @@ fun DashboardScreen(
         )
     }
 
-    appState.selected?.let { app ->
-        val totalAll = (appState.cache[appState.period] ?: emptyList()).sumOf { it.total }
-        AppDetailSheet(app, totalAll) { appState.selected = null }
     }
 }

@@ -65,6 +65,9 @@ enum class ThemeKind(val label: String) {
 object Glass {
     var theme by mutableStateOf(ThemeKind.MONOCHROME)
 
+    /** Gradients are off by default; flat colours until enabled in settings. */
+    var gradientsEnabled by mutableStateOf(false)
+
     // Accent palette per theme: (Cyan, Blue, Violet, Pink, Mint, Amber)
     private val palette: List<Color>
         get() = when (theme) {
@@ -117,6 +120,15 @@ object Glass {
         }
 }
 
+/** Gradient brush, or a flat colour when gradients are disabled. */
+fun glassBrush(colors: List<Color>): Brush =
+    if (Glass.gradientsEnabled) Brush.horizontalGradient(colors)
+    else Brush.horizontalGradient(listOf(colors.first(), colors.first()))
+
+fun glassBrushV(colors: List<Color>): Brush =
+    if (Glass.gradientsEnabled) Brush.verticalGradient(colors)
+    else Brush.verticalGradient(listOf(colors.first(), colors.first()))
+
 @Composable
 fun LiquidBackground(modifier: Modifier = Modifier) {
     val dark = isSystemInDarkTheme()
@@ -152,7 +164,11 @@ fun LiquidBackground(modifier: Modifier = Modifier) {
             listOf(Color(0xFFF5F0FF), Color(0xFFEDE7FF), Color(0xFFFFEAF6))
         }
     }
-    val base = Brush.verticalGradient(baseColors)
+    val base = if (Glass.gradientsEnabled) {
+        Brush.verticalGradient(baseColors)
+    } else {
+        Brush.verticalGradient(listOf(baseColors.first(), baseColors.first()))
+    }
     // Slowly drifting light, like sun through liquid glass. Material 3
     // components float on top of this backdrop.
     val drift = rememberInfiniteTransition(label = "liquid")
@@ -166,6 +182,7 @@ fun LiquidBackground(modifier: Modifier = Modifier) {
         label = "drift",
     )
     Box(modifier.fillMaxSize().background(base)) {
+        if (!Glass.gradientsEnabled) return@Box
         Blob(Glass.Cyan, 380.dp, (-120 + 46 * t).dp, (-90 + 30 * t).dp, if (dark) 0.52f else 0.58f)
         Blob(Glass.Violet, 420.dp, (150 - 52 * t).dp, (120 + 44 * t).dp, if (dark) 0.48f else 0.48f)
         Blob(Glass.Pink, 340.dp, (-90 + 38 * t).dp, (430 - 36 * t).dp, if (dark) 0.36f else 0.44f)
@@ -200,11 +217,11 @@ fun GlassCard(
     val dark = isSystemInDarkTheme()
     val shape = RoundedCornerShape(radius)
     val fill = if (dark) {
-        Brush.verticalGradient(
+        glassBrushV(
             listOf(Color.White.copy(alpha = 0.16f), Color.White.copy(alpha = 0.05f))
         )
     } else {
-        Brush.verticalGradient(
+        glassBrushV(
             listOf(Color.White.copy(alpha = 0.62f), Color.White.copy(alpha = 0.34f))
         )
     }
@@ -243,7 +260,7 @@ fun GlassCard(
                 .fillMaxWidth()
                 .height(1.5.dp)
                 .background(
-                    Brush.horizontalGradient(
+                    glassBrush(
                         listOf(
                             Color.Transparent,
                             Color.White.copy(alpha = if (dark) 0.75f else 0.95f),
@@ -258,7 +275,7 @@ fun GlassCard(
                 .fillMaxWidth()
                 .height(64.dp)
                 .background(
-                    Brush.verticalGradient(
+                    glassBrushV(
                         listOf(
                             Color.White.copy(alpha = if (dark) 0.14f else 0.30f),
                             Color.Transparent,
@@ -274,7 +291,7 @@ fun GlassCard(
                 .fillMaxWidth()
                 .height(1.dp)
                 .background(
-                    Brush.horizontalGradient(
+                    glassBrush(
                         listOf(
                             Color.Transparent,
                             Glass.Cyan.copy(alpha = if (dark) 0.35f else 0.45f),
@@ -299,7 +316,7 @@ fun GlassChip(
         modifier = modifier
             .clip(RoundedCornerShape(50))
             .background(
-                Brush.horizontalGradient(
+                glassBrush(
                     listOf(
                         accent.copy(alpha = if (dark) 0.30f else 0.35f),
                         Color.White.copy(alpha = if (dark) 0.10f else 0.45f),
@@ -308,7 +325,7 @@ fun GlassChip(
             )
             .border(
                 1.dp,
-                Brush.horizontalGradient(
+                glassBrush(
                     listOf(Color.White.copy(alpha = 0.65f), accent.copy(alpha = 0.35f))
                 ),
                 RoundedCornerShape(50),
@@ -382,7 +399,7 @@ fun SplitBar(wifi: Long, mobile: Long, modifier: Modifier = Modifier) {
                         .height(12.dp)
                         .clip(RoundedCornerShape(50))
                         .background(
-                            Brush.horizontalGradient(listOf(Glass.Cyan, Glass.Blue))
+                            glassBrush(listOf(Glass.Cyan, Glass.Blue))
                         )
                 )
             }
@@ -394,7 +411,7 @@ fun SplitBar(wifi: Long, mobile: Long, modifier: Modifier = Modifier) {
                         .height(12.dp)
                         .clip(RoundedCornerShape(50))
                         .background(
-                            Brush.horizontalGradient(listOf(Glass.Violet, Glass.Pink))
+                            glassBrush(listOf(Glass.Violet, Glass.Pink))
                         )
                 )
             }

@@ -456,7 +456,7 @@ private fun AppRow(
                         .height(7.dp)
                         .clip(RoundedCornerShape(50))
                         .background(
-                            Brush.horizontalGradient(
+                            glassBrush(
                                 listOf(Glass.Cyan, Glass.Violet, Glass.Pink)
                             )
                         )
@@ -637,7 +637,7 @@ fun RealtimeAppsCard(apps: List<AppUsage>) {
                                         .height(7.dp)
                                         .clip(RoundedCornerShape(50))
                                         .background(
-                                            Brush.horizontalGradient(
+                                            glassBrush(
                                                 listOf(Glass.Cyan, Glass.Pink)
                                             )
                                         )
@@ -695,7 +695,7 @@ fun PeriodBarChart(
                                 .width(bubbleWidth)
                                 .clip(RoundedCornerShape(16.dp))
                                 .background(
-                                    Brush.horizontalGradient(
+                                    glassBrush(
                                         listOf(Glass.Pink, Glass.Violet)
                                     )
                                 )
@@ -768,11 +768,11 @@ fun PeriodBarChart(
                                         )
                                         .background(
                                             if (isSelected) {
-                                                Brush.verticalGradient(
+                                                glassBrushV(
                                                     listOf(Glass.Pink, Glass.Violet)
                                                 )
                                             } else {
-                                                Brush.verticalGradient(
+                                                glassBrushV(
                                                     listOf(
                                                         Glass.Cyan.copy(alpha = 0.75f),
                                                         Glass.Blue.copy(alpha = 0.45f),

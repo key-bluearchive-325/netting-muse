@@ -90,6 +90,7 @@ class MainActivity : ComponentActivity() {
             if (prefs.getBoolean("pink_theme", false)) ThemeKind.PASTEL_PINK
             else ThemeKind.MONOCHROME
         }
+        Glass.gradientsEnabled = prefs.getBoolean("gradients", false)
         enableEdgeToEdge()
         registerDisplayInfoListener()
         setContent {
@@ -335,7 +336,7 @@ private fun Header(liveState: androidx.compose.runtime.State<LiveState>) {
                 style = MaterialTheme.typography.headlineMedium.copy(
                     fontSize = 20.sp,
                     fontWeight = FontWeight.ExtraBold,
-                    brush = Brush.horizontalGradient(
+                    brush = glassBrush(
                         listOf(Glass.Cyan, Glass.Violet, Glass.Pink)
                     ),
                 ),
@@ -373,7 +374,7 @@ private fun BottomNav(selected: Tab, onSelect: (Tab) -> Unit) {
                             .clip(RoundedCornerShape(50))
                             .background(
                                 if (isSelected) {
-                                    Brush.horizontalGradient(
+                                    glassBrush(
                                         listOf(
                                             Glass.Cyan.copy(alpha = 0.55f),
                                             Glass.Violet.copy(alpha = 0.55f),
@@ -381,7 +382,7 @@ private fun BottomNav(selected: Tab, onSelect: (Tab) -> Unit) {
                                         )
                                     )
                                 } else {
-                                    Brush.horizontalGradient(
+                                    glassBrush(
                                         listOf(Color.Transparent, Color.Transparent)
                                     )
                                 }

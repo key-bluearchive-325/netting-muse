@@ -130,30 +130,7 @@ fun InfoScreen(
                             },
                         )
                     }
-                    Spacer(Modifier.height(14.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text(
-                                "エフェクト軽減",
-                                style = MaterialTheme.typography.bodyLarge,
-                                fontWeight = FontWeight.SemiBold,
-                            )
-                            Text(
-                                "ガラス効果を止めて不透明表示にします",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                        Switch(
-                            checked = Glass.reduceEffects,
-                            onCheckedChange = { enabled ->
-                                Glass.reduceEffects = enabled
-                                context.getSharedPreferences(
-                                    "netting", android.content.Context.MODE_PRIVATE
-                                ).edit().putBoolean("reduce_effects", enabled).apply()
-                            },
-                        )
-                    }
+
                 }
             }
         }

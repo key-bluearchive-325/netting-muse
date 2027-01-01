@@ -48,6 +48,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Text
+import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
@@ -167,12 +168,35 @@ private fun NettingTheme(content: @Composable () -> Unit) {
         secondary = Glass.Violet,
         tertiary = Glass.Pink,
         onSurface = if (dark) Color.White else baseScheme.onSurface,
-        onSurfaceVariant = if (dark) Color.White.copy(alpha = 0.78f)
+        onSurfaceVariant = if (dark) Color.White.copy(alpha = 0.92f)
         else baseScheme.onSurfaceVariant,
         onBackground = if (dark) Color.White else baseScheme.onBackground,
     )
     MaterialTheme(
         colorScheme = scheme,
+        typography = Typography(
+            bodyLarge = Typography().bodyLarge.copy(
+                fontSize = 17.sp, lineHeight = 25.sp, fontWeight = FontWeight.Medium,
+            ),
+            bodyMedium = Typography().bodyMedium.copy(
+                fontSize = 15.sp, lineHeight = 22.sp, fontWeight = FontWeight.Medium,
+            ),
+            bodySmall = Typography().bodySmall.copy(
+                fontSize = 13.5.sp, lineHeight = 19.sp, fontWeight = FontWeight.Medium,
+            ),
+            labelLarge = Typography().labelLarge.copy(
+                fontSize = 15.sp, fontWeight = FontWeight.Bold,
+            ),
+            labelMedium = Typography().labelMedium.copy(
+                fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+            ),
+            labelSmall = Typography().labelSmall.copy(
+                fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+            ),
+            titleSmall = Typography().titleSmall.copy(
+                fontSize = 15.sp, fontWeight = FontWeight.Bold,
+            ),
+        ),
         shapes = Shapes(
             extraSmall = RoundedCornerShape(10.dp),
             small = RoundedCornerShape(14.dp),
@@ -362,63 +386,40 @@ private fun Header(liveState: androidx.compose.runtime.State<LiveState>) {
 
 @Composable
 private fun BottomNav(selected: Tab, onSelect: (Tab) -> Unit) {
-    val scheme = MaterialTheme.colorScheme
     Box(
         Modifier
             .fillMaxWidth()
             .navigationBarsPadding()
             .padding(start = 20.dp, end = 20.dp, top = 6.dp, bottom = 16.dp)
     ) {
-        // Liquid Expressive floating layer: clear glass tinted 8-16% with
-        // the seed colour (primaryContainer), rim light on the edge.
-        // Reduced-effects mode falls back to opaque surfaceContainerHigh.
-        val glassFill = if (Glass.reduceEffects) {
-            Brush.verticalGradient(
-                listOf(scheme.surfaceContainerHigh, scheme.surfaceContainerHigh)
-            )
-        } else {
-            Brush.verticalGradient(
-                listOf(
-                    scheme.primaryContainer.copy(alpha = 0.20f),
-                    Color.White.copy(alpha = 0.08f),
-                )
-            )
-        }
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .shadow(16.dp, RoundedCornerShape(50), clip = false)
-                .clip(RoundedCornerShape(50))
-                .background(glassFill)
-                .border(
-                    1.dp,
-                    Brush.linearGradient(
-                        listOf(
-                            Color.White.copy(alpha = 0.75f),
-                            scheme.primary.copy(alpha = 0.35f),
-                            Color.White.copy(alpha = 0.15f),
-                        )
-                    ),
-                    RoundedCornerShape(50),
-                )
-                .padding(7.dp)
+        GlassCard(
+            Modifier.fillMaxWidth(),
+            radius = 50.dp,
+            contentPadding = PaddingValues(7.dp),
         ) {
             Row(Modifier.fillMaxWidth()) {
                 Tab.entries.forEach { item ->
                     val isSelected = item == selected
-                    // Solid M3E anchor pill on glass (no glass-on-glass).
-                    val pillColor by animateColorAsState(
-                        targetValue = if (isSelected) scheme.primaryContainer
-                        else Color.Transparent,
-                        animationSpec = spring(dampingRatio = 0.8f, stiffness = 380f),
-                        label = "nav-pill",
-                    )
                     Row(
                         modifier = Modifier
                             .weight(1f)
                             .height(52.dp)
                             .clip(RoundedCornerShape(50))
-                            .background(pillColor)
+                            .background(
+                                if (isSelected) {
+                                    glassBrush(
+                                        listOf(
+                                            Glass.Cyan.copy(alpha = 0.55f),
+                                            Glass.Violet.copy(alpha = 0.55f),
+                                            Glass.Pink.copy(alpha = 0.45f),
+                                        )
+                                    )
+                                } else {
+                                    glassBrush(
+                                        listOf(Color.Transparent, Color.Transparent)
+                                    )
+                                }
+                            )
                             .clickable { onSelect(item) },
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -427,8 +428,8 @@ private fun BottomNav(selected: Tab, onSelect: (Tab) -> Unit) {
                             item.icon,
                             contentDescription = item.label,
                             modifier = Modifier.size(21.dp),
-                            tint = if (isSelected) scheme.onPrimaryContainer
-                            else scheme.onSurfaceVariant,
+                            tint = if (isSelected) MaterialTheme.colorScheme.onSurface
+                            else MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         Spacer(Modifier.width(7.dp))
                         Text(
@@ -436,8 +437,8 @@ private fun BottomNav(selected: Tab, onSelect: (Tab) -> Unit) {
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = if (isSelected) FontWeight.ExtraBold
                             else FontWeight.Medium,
-                            color = if (isSelected) scheme.onPrimaryContainer
-                            else scheme.onSurfaceVariant,
+                            color = if (isSelected) MaterialTheme.colorScheme.onSurface
+                            else MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         Spacer(Modifier.weight(1f))
                     }

@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -39,3 +39,24 @@ jobs:
           name: Netting-APK
           path: app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
+
+      # Auto-release: when a push to main carries a versionName that has no
+      # release yet, publish it (tag vX.Y.Z, APK attached, one-line notes
+      # from the commit message). Pushes without a version bump do nothing.
+      - name: Publish release for new version
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION=$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts)
+          echo "versionName: $VERSION"
+          if gh release view "v$VERSION" >/dev/null 2>&1; then
+            echo "Release v$VERSION already exists; skipping."
+            exit 0
+          fi
+          cp app/build/outputs/apk/release/app-release.apk "Netting-$VERSION.apk"
+          NOTES=$(git log -1 --pretty=%s)
+          gh release create "v$VERSION" "Netting-$VERSION.apk" \
+            --title "Netting $VERSION" \
+            --notes "$NOTES" \
+            --latest

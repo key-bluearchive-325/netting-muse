@@ -161,6 +161,10 @@ private fun NettingTheme(content: @Composable () -> Unit) {
         onPrimary = if (monoDark) Color(0xFF111111) else Color.White,
         secondary = Glass.Violet,
         tertiary = Glass.Pink,
+        onSurface = if (dark) Color.White else baseScheme.onSurface,
+        onSurfaceVariant = if (dark) Color.White.copy(alpha = 0.78f)
+        else baseScheme.onSurfaceVariant,
+        onBackground = if (dark) Color.White else baseScheme.onBackground,
     )
     MaterialTheme(
         colorScheme = scheme,

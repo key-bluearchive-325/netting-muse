@@ -672,12 +672,6 @@ fun PeriodBarChart(
     GlassCard(Modifier.fillMaxWidth()) {
         Column {
             SectionTitle("期間の推移")
-            Spacer(Modifier.height(4.dp))
-            Text(
-                "バーをタップすると数値が表示されます",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
             Spacer(Modifier.height(8.dp))
 
             BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -734,14 +728,14 @@ fun PeriodBarChart(
 
                     // Bars
                     Row(
-                        Modifier.fillMaxWidth().height(128.dp),
+                        Modifier.fillMaxWidth().height(96.dp),
                         verticalAlignment = Alignment.Bottom,
                     ) {
                         buckets.forEachIndexed { index, bucket ->
                             val isSelected = index == selectedIndex
                             val fraction = bucket.total.toFloat() / maxTotal
                             val barHeight by animateFloatAsState(
-                                targetValue = (fraction * 104f).coerceAtLeast(4f),
+                                targetValue = (fraction * 72f).coerceAtLeast(4f),
                                 animationSpec = spring(
                                     dampingRatio = 0.75f,
                                     stiffness = 220f,

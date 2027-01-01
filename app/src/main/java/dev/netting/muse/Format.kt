@@ -3,14 +3,15 @@ package dev.netting.muse
 import java.util.Locale
 import kotlin.math.abs
 
-/** Speeds are always shown in bits per second (bps / Kbps / Mbps / Gbps). */
+/** Speeds are shown in bytes per second (B/s / KB/s / MB/s / GB/s).
+ *  The input is bits per second, as measured. */
 fun formatBps(bps: Double): String {
-    val v = if (bps.isNaN() || bps < 0) 0.0 else bps
+    val bytesPerSec = (if (bps.isNaN() || bps < 0) 0.0 else bps) / 8.0
     return when {
-        v < 1_000 -> String.format(Locale.US, "%.0f bps", v)
-        v < 1_000_000 -> String.format(Locale.US, "%.1f Kbps", v / 1_000)
-        v < 1_000_000_000 -> String.format(Locale.US, "%.2f Mbps", v / 1_000_000)
-        else -> String.format(Locale.US, "%.2f Gbps", v / 1_000_000_000)
+        bytesPerSec < 1_000 -> String.format(Locale.US, "%.0f B/s", bytesPerSec)
+        bytesPerSec < 1_000_000 -> String.format(Locale.US, "%.1f KB/s", bytesPerSec / 1_000)
+        bytesPerSec < 1_000_000_000 -> String.format(Locale.US, "%.2f MB/s", bytesPerSec / 1_000_000)
+        else -> String.format(Locale.US, "%.2f GB/s", bytesPerSec / 1_000_000_000)
     }
 }
 

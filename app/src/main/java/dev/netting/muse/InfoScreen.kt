@@ -282,30 +282,6 @@ fun InfoScreen(
             }
         }
 
-        item {
-            GlassCard(Modifier.fillMaxWidth()) {
-                Column {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        SectionTitle("このアプリ", Modifier.weight(1f))
-                        GlassChip("v0.2.3", icon = Icons.Filled.Info, accent = Glass.Violet)
-                    }
-                    Spacer(Modifier.height(6.dp))
-                    InfoRow("アプリ名", "Netting")
-                    InfoRow("パッケージ", "dev.netting.muse")
-                    InfoRow("バージョン", "0.2.3")
-                    InfoRow("更新間隔", "1秒")
-                    InfoRow("速度の単位", "bps")
-                    InfoRow("通信プラン設定", "なし")
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        "Nettingにはインターネット権限がありません。" +
-                            "計測データは端末の外に出ません。",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-        }
     }
 }
 

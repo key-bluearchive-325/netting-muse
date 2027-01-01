@@ -338,10 +338,13 @@ fun readNetworkState(context: Context): NetworkState {
             @Suppress("DEPRECATION")
             val type = tm.dataNetworkType
             radioRaw = networkTypeName(type)
-            radioLabel = when (RadioState.overrideType) {
-                1, 2 -> "5G (NSA)"
-                5 -> "5G"
-                3, 4 -> "4G+"
+            // TelephonyDisplayInfo override types:
+            // 1 = LTE_CA, 2 = LTE_ADVANCED_PRO (both "4G+"),
+            // 3 = NR_NSA, 4 = NR_ADVANCED, 5 = NR_NSA_MMWAVE (all 5G).
+            radioLabel = when {
+                type == TelephonyManager.NETWORK_TYPE_NR -> "5G"
+                RadioState.overrideType in 3..5 -> "5G (NSA)"
+                RadioState.overrideType in 1..2 -> "4G+"
                 else -> radioGeneration(type)
             }
         } catch (e: SecurityException) {

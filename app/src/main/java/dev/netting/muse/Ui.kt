@@ -60,6 +60,8 @@ enum class ThemeKind(val label: String) {
     SUNSET("サンセット"),
     MINT("ミント"),
     LAVENDER("ラベンダー"),
+    LIQUID_GREEN("リキッドグリーン"),
+    RED_BLUE("レッドブルー"),
 }
 
 object Glass {
@@ -95,6 +97,16 @@ object Glass {
                 Color(0xFFC9B8FF), Color(0xFF9D8CFF), Color(0xFF7C6CFF),
                 Color(0xFFE0AAFF), Color(0xFFB8EAD9), Color(0xFFFFC8DD),
             )
+            // Liquid glass over a serene landscape: vibrant green and blue.
+            ThemeKind.LIQUID_GREEN -> listOf(
+                Color(0xFF2EE6A8), Color(0xFF22B8F0), Color(0xFF1E9E6A),
+                Color(0xFF7BE495), Color(0xFFB8F7D4), Color(0xFF38E1FF),
+            )
+            // Frosted glassmorphism in vibrant reds and blues.
+            ThemeKind.RED_BLUE -> listOf(
+                Color(0xFF4CC9F0), Color(0xFF4361EE), Color(0xFFEF476F),
+                Color(0xFFFF5D73), Color(0xFF90E0EF), Color(0xFFFFC24D),
+            )
         }
 
     val Cyan: Color get() = palette[0]
@@ -117,6 +129,8 @@ object Glass {
             ThemeKind.SUNSET -> Color(0xFFE85D3D)
             ThemeKind.MINT -> Color(0xFF1B9E77)
             ThemeKind.LAVENDER -> Color(0xFF7C6CFF)
+            ThemeKind.LIQUID_GREEN -> Color(0xFF0E9E6E)
+            ThemeKind.RED_BLUE -> Color(0xFF4361EE)
         }
 }
 
@@ -162,6 +176,17 @@ fun LiquidBackground(modifier: Modifier = Modifier) {
             listOf(Color(0xFF140F2A), Color(0xFF1E1638), Color(0xFF241430))
         } else {
             listOf(Color(0xFFF5F0FF), Color(0xFFEDE7FF), Color(0xFFFFEAF6))
+        }
+        // Sky melting into meadow, like a calm natural landscape.
+        ThemeKind.LIQUID_GREEN -> if (dark) {
+            listOf(Color(0xFF06231F), Color(0xFF0A3328), Color(0xFF0C2A3A))
+        } else {
+            listOf(Color(0xFFBFEFFF), Color(0xFFE8FFF3), Color(0xFFCFF5D2))
+        }
+        ThemeKind.RED_BLUE -> if (dark) {
+            listOf(Color(0xFF0A1030), Color(0xFF1A1440), Color(0xFF330F24))
+        } else {
+            listOf(Color(0xFFE3F2FF), Color(0xFFF3E8FF), Color(0xFFFFE3EA))
         }
     }
     val base = if (Glass.gradientsEnabled) {

@@ -194,7 +194,7 @@ private fun NettingApp() {
         lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
             while (true) {
                 liveState.value = sampler.tick()
-                delay(500) // 0.5 s update interval
+                delay(1_000) // 1 s update interval
             }
         }
     }

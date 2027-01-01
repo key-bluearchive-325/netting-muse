@@ -156,7 +156,7 @@ fun hasUsageAccess(context: Context): Boolean {
 }
 
 // ---------------------------------------------------------------------------
-// Live sampling (0.5 s)
+// Live sampling (1 s)
 // ---------------------------------------------------------------------------
 
 class LiveSampler(private val context: Context) {
@@ -193,7 +193,7 @@ class LiveSampler(private val context: Context) {
         prevRx = -1L // re-baseline on next tick
     }
 
-    /** Call every 500 ms. Network/battery details refresh once a second. */
+    /** Call every 1 s. Shows the true measured speed, no smoothing. */
     fun tick(): LiveState {
         val now = SystemClock.elapsedRealtime()
         val (rx, tx) = readTotals()
@@ -216,13 +216,10 @@ class LiveSampler(private val context: Context) {
             // over the whole gap, not a current speed: show 0 and re-baseline.
             val rawDown = if (dtMs > 2_000) 0.0 else dRx * 8_000.0 / dtMs
             val rawUp = if (dtMs > 2_000) 0.0 else dTx * 8_000.0 / dtMs
-            // Light smoothing over the 0.5 s samples.
-            if (firstSample) {
-                smoothDown = rawDown; smoothUp = rawUp; firstSample = false
-            } else {
-                smoothDown = 0.2 * rawDown + 0.8 * smoothDown
-                smoothUp = 0.2 * rawUp + 0.8 * smoothUp
-            }
+            // True measured speed for this 1 s interval, unsmoothed.
+            smoothDown = rawDown
+            smoothUp = rawUp
+            firstSample = false
             if (smoothDown > peakDown) peakDown = smoothDown
             if (smoothUp > peakUp) peakUp = smoothUp
         }
@@ -232,9 +229,9 @@ class LiveSampler(private val context: Context) {
 
         historyDown.addLast(smoothDown)
         historyUp.addLast(smoothUp)
-        while (historyDown.size > 120) { historyDown.removeFirst(); historyUp.removeFirst() }
+        while (historyDown.size > 60) { historyDown.removeFirst(); historyUp.removeFirst() }
 
-        if (tickCount % 2 == 0) {
+        if (true) {
             cachedNetwork = readNetworkState(context)
             cachedBattery = readBatteryState(context)
         }

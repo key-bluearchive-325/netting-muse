@@ -262,23 +262,7 @@ fun LazyListScope.connectionChipsItem(state: LiveState) {
 
 @Composable
 private fun HeroCard(state: LiveState, onResetSession: () -> Unit) {
-    // Tween the displayed numbers so 0.5 s samples glide instead of jumping.
-    val animatedTotal by animateFloatAsState(
-        targetValue = state.totalBps.toFloat(),
-        animationSpec = tween(durationMillis = 1800, easing = FastOutSlowInEasing),
-        label = "total-bps",
-    )
-    val animatedDown by animateFloatAsState(
-        targetValue = state.downBps.toFloat(),
-        animationSpec = tween(durationMillis = 1800, easing = FastOutSlowInEasing),
-        label = "down-bps",
-    )
-    val animatedUp by animateFloatAsState(
-        targetValue = state.upBps.toFloat(),
-        animationSpec = tween(durationMillis = 1800, easing = FastOutSlowInEasing),
-        label = "up-bps",
-    )
-    GlassCard(Modifier.fillMaxWidth(), radius = 32.dp, contentPadding = PaddingValues(22.dp)) {
+    GlassCard(Modifier.fillMaxWidth(), radius = 28.dp, contentPadding = PaddingValues(16.dp)) {
         Column {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
@@ -290,9 +274,9 @@ private fun HeroCard(state: LiveState, onResetSession: () -> Unit) {
             }
             Spacer(Modifier.height(8.dp))
             Text(
-                formatBps(animatedTotal.toDouble()),
+                formatBps(state.totalBps),
                 style = MaterialTheme.typography.displayMedium.copy(
-                    fontSize = 30.sp,
+                    fontSize = 22.sp,
                     fontWeight = FontWeight.ExtraBold,
                     fontFeatureSettings = "tnum",
                 ),
@@ -302,15 +286,15 @@ private fun HeroCard(state: LiveState, onResetSession: () -> Unit) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 SpeedPill(
                     Modifier.weight(1f), Icons.Filled.ArrowDownward, "受信",
-                    formatBps(animatedDown.toDouble()), Glass.Down,
+                    formatBps(state.downBps), Glass.Down,
                 )
                 SpeedPill(
                     Modifier.weight(1f), Icons.Filled.ArrowUpward, "送信",
-                    formatBps(animatedUp.toDouble()), Glass.Up,
+                    formatBps(state.upBps), Glass.Up,
                 )
             }
-            Spacer(Modifier.height(16.dp))
-            SpeedChart(state.historyDown, state.historyUp, Modifier.fillMaxWidth().height(84.dp))
+            Spacer(Modifier.height(10.dp))
+            SpeedChart(state.historyDown, state.historyUp, Modifier.fillMaxWidth().height(52.dp))
             Row(Modifier.fillMaxWidth()) {
                 Text(
                     "直近60秒",
@@ -451,7 +435,7 @@ private fun SpeedChart(down: List<Double>, up: List<Double>, modifier: Modifier)
         }
         fun points(values: List<Double>): List<Offset> {
             if (values.isEmpty()) return emptyList()
-            val stepX = size.width / 119f
+            val stepX = size.width / 59f
             val startX = size.width - (values.size - 1) * stepX
             return values.mapIndexed { index, v ->
                 Offset(

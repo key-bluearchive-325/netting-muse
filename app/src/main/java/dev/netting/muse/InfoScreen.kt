@@ -293,7 +293,7 @@ fun InfoScreen(
                     InfoRow("アプリ名", "Netting")
                     InfoRow("パッケージ", "dev.netting.muse")
                     InfoRow("バージョン", "0.2.2")
-                    InfoRow("更新間隔", "0.5秒")
+                    InfoRow("更新間隔", "1秒")
                     InfoRow("速度の単位", "bps")
                     InfoRow("通信プラン設定", "なし")
                     Spacer(Modifier.height(6.dp))

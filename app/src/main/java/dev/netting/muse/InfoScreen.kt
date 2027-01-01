@@ -287,12 +287,12 @@ fun InfoScreen(
                 Column {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         SectionTitle("このアプリ", Modifier.weight(1f))
-                        GlassChip("v0.2.0", icon = Icons.Filled.Info, accent = Glass.Violet)
+                        GlassChip("v0.2.1", icon = Icons.Filled.Info, accent = Glass.Violet)
                     }
                     Spacer(Modifier.height(6.dp))
                     InfoRow("アプリ名", "Netting")
                     InfoRow("パッケージ", "dev.netting.muse")
-                    InfoRow("バージョン", "0.2.0")
+                    InfoRow("バージョン", "0.2.1")
                     InfoRow("更新間隔", "0.5秒")
                     InfoRow("速度の単位", "bps")
                     InfoRow("通信プラン設定", "なし")

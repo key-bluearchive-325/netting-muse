@@ -220,8 +220,8 @@ class LiveSampler(private val context: Context) {
             if (firstSample) {
                 smoothDown = rawDown; smoothUp = rawUp; firstSample = false
             } else {
-                smoothDown = 0.4 * rawDown + 0.6 * smoothDown
-                smoothUp = 0.4 * rawUp + 0.6 * smoothUp
+                smoothDown = 0.2 * rawDown + 0.8 * smoothDown
+                smoothUp = 0.2 * rawUp + 0.8 * smoothUp
             }
             if (smoothDown > peakDown) peakDown = smoothDown
             if (smoothUp > peakUp) peakUp = smoothUp

@@ -3,12 +3,16 @@ package dev.netting.muse
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -30,6 +34,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -38,6 +43,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
@@ -69,6 +75,9 @@ object Glass {
 
     /** Gradients are off by default; flat colours until enabled in settings. */
     var gradientsEnabled by mutableStateOf(false)
+
+    /** Accessibility: fall back to fully opaque surfaces, no glass. */
+    var reduceEffects by mutableStateOf(false)
 
     // Accent palette per theme: (Cyan, Blue, Violet, Pink, Mint, Amber)
     private val palette: List<Color>
@@ -207,7 +216,7 @@ fun LiquidBackground(modifier: Modifier = Modifier) {
         label = "drift",
     )
     Box(modifier.fillMaxSize().background(base)) {
-        if (!Glass.gradientsEnabled) return@Box
+        if (!Glass.gradientsEnabled || Glass.reduceEffects) return@Box
         Blob(Glass.Cyan, 380.dp, (-120 + 46 * t).dp, (-90 + 30 * t).dp, if (dark) 0.52f else 0.58f)
         Blob(Glass.Violet, 420.dp, (150 - 52 * t).dp, (120 + 44 * t).dp, if (dark) 0.48f else 0.48f)
         Blob(Glass.Pink, 340.dp, (-90 + 38 * t).dp, (430 - 36 * t).dp, if (dark) 0.36f else 0.44f)
@@ -231,6 +240,11 @@ private fun Blob(color: Color, size: Dp, x: Dp, y: Dp, alpha: Float) {
     )
 }
 
+/**
+ * Liquid Expressive content layer: opaque Material 3 Expressive surface
+ * containers. Glass is reserved for the floating layer (nav pill), never
+ * stacked on glass. Clickable cards morph with spring physics on press.
+ */
 @Composable
 fun GlassCard(
     modifier: Modifier = Modifier,
@@ -239,92 +253,32 @@ fun GlassCard(
     onClick: (() -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
-    val dark = isSystemInDarkTheme()
     val shape = RoundedCornerShape(radius)
-    val fill = if (dark) {
-        glassBrushV(
-            listOf(Color.White.copy(alpha = 0.16f), Color.White.copy(alpha = 0.05f))
-        )
-    } else {
-        glassBrushV(
-            listOf(Color.White.copy(alpha = 0.62f), Color.White.copy(alpha = 0.34f))
-        )
-    }
-    // Refraction edge: white specular at the top-left, colour fringing
-    // (cyan -> violet -> pink) where the glass bends light at the rim.
-    val edge = Brush.linearGradient(
-        colors = listOf(
-            Color.White.copy(alpha = if (dark) 0.80f else 1f),
-            Glass.Cyan.copy(alpha = 0.45f),
-            Color.White.copy(alpha = 0.10f),
-            Glass.Violet.copy(alpha = 0.35f),
-            Glass.Pink.copy(alpha = 0.28f),
-            Color.White.copy(alpha = 0.06f),
-        ),
-        start = Offset.Zero,
-        end = Offset(700f, 1000f),
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed && onClick != null) 0.97f else 1f,
+        animationSpec = spring(dampingRatio = 0.55f, stiffness = 420f),
+        label = "card-press",
     )
     var boxModifier = modifier
+        .graphicsLayer { scaleX = scale; scaleY = scale }
         .shadow(
-            elevation = if (dark) 18.dp else 10.dp,
+            elevation = 2.dp,
             shape = shape,
-            ambientColor = Color.Black.copy(alpha = 0.35f),
-            spotColor = Color.Black.copy(alpha = 0.35f),
+            ambientColor = Color.Black.copy(alpha = 0.18f),
+            spotColor = Color.Black.copy(alpha = 0.18f),
         )
         .clip(shape)
-        .background(fill, shape)
-        .border(1.2.dp, edge, shape)
-    if (onClick != null) boxModifier = boxModifier.clickable { onClick() }
-
+        .background(MaterialTheme.colorScheme.surfaceContainerLow, shape)
+        .border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape)
+    if (onClick != null) {
+        boxModifier = boxModifier.clickable(
+            interactionSource = interaction,
+            indication = null,
+        ) { onClick() }
+    }
     Box(boxModifier) {
-        // Specular highlight along the top edge, like light on glass.
-        Box(
-            Modifier
-                .align(Alignment.TopCenter)
-                .padding(horizontal = radius)
-                .fillMaxWidth()
-                .height(1.5.dp)
-                .background(
-                    glassBrush(
-                        listOf(
-                            Color.Transparent,
-                            Color.White.copy(alpha = if (dark) 0.75f else 0.95f),
-                            Color.Transparent,
-                        )
-                    )
-                )
-        )
-        // Inner top glow, as if light pools inside the glass.
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .height(64.dp)
-                .background(
-                    glassBrushV(
-                        listOf(
-                            Color.White.copy(alpha = if (dark) 0.14f else 0.30f),
-                            Color.Transparent,
-                        )
-                    )
-                )
-        )
-        // Faint bottom reflection.
-        Box(
-            Modifier
-                .align(Alignment.BottomCenter)
-                .padding(horizontal = radius)
-                .fillMaxWidth()
-                .height(1.dp)
-                .background(
-                    glassBrush(
-                        listOf(
-                            Color.Transparent,
-                            Glass.Cyan.copy(alpha = if (dark) 0.35f else 0.45f),
-                            Color.Transparent,
-                        )
-                    )
-                )
-        )
         Box(Modifier.padding(contentPadding)) { content() }
     }
 }
@@ -340,19 +294,10 @@ fun GlassChip(
     Row(
         modifier = modifier
             .clip(RoundedCornerShape(50))
-            .background(
-                glassBrush(
-                    listOf(
-                        accent.copy(alpha = if (dark) 0.30f else 0.35f),
-                        Color.White.copy(alpha = if (dark) 0.10f else 0.45f),
-                    )
-                )
-            )
+            .background(MaterialTheme.colorScheme.secondaryContainer)
             .border(
                 1.dp,
-                glassBrush(
-                    listOf(Color.White.copy(alpha = 0.65f), accent.copy(alpha = 0.35f))
-                ),
+                MaterialTheme.colorScheme.outlineVariant,
                 RoundedCornerShape(50),
             )
             .padding(horizontal = 12.dp, vertical = 6.dp),
@@ -366,7 +311,7 @@ fun GlassChip(
             text,
             style = MaterialTheme.typography.labelLarge,
             fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.onSurface,
+            color = MaterialTheme.colorScheme.onSecondaryContainer,
         )
     }
 }

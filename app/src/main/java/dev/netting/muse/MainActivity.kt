@@ -83,8 +83,13 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        Glass.pinkTheme = getSharedPreferences("netting", MODE_PRIVATE)
-            .getBoolean("pink_theme", false)
+        val prefs = getSharedPreferences("netting", MODE_PRIVATE)
+        Glass.theme = runCatching {
+            ThemeKind.valueOf(prefs.getString("theme", null) ?: "")
+        }.getOrElse {
+            if (prefs.getBoolean("pink_theme", false)) ThemeKind.PASTEL_PINK
+            else ThemeKind.MONOCHROME
+        }
         enableEdgeToEdge()
         registerDisplayInfoListener()
         setContent {
@@ -149,14 +154,10 @@ private fun NettingTheme(content: @Composable () -> Unit) {
         else -> lightColorScheme()
     }
     // Material 3 dynamic colour, tinted with the Liquid Glass palette.
-    val pink = Glass.pinkTheme
+    val monoDark = dark && Glass.theme == ThemeKind.MONOCHROME
     val scheme = baseScheme.copy(
-        primary = when {
-            pink -> Color(0xFFE85D8A)
-            dark -> Glass.Cyan
-            else -> Color(0xFF424242)
-        },
-        onPrimary = if (dark && !pink) Color(0xFF111111) else Color.White,
+        primary = if (monoDark) Glass.Cyan else Glass.primary,
+        onPrimary = if (monoDark) Color(0xFF111111) else Color.White,
         secondary = Glass.Violet,
         tertiary = Glass.Pink,
     )

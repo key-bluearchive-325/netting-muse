@@ -2,6 +2,8 @@ package dev.netting.muse
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -20,7 +22,7 @@ import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
@@ -34,6 +36,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun InfoScreen(
     liveState: State<LiveState>,
@@ -75,25 +78,33 @@ fun InfoScreen(
         item {
             val context = LocalContext.current
             GlassCard(Modifier.fillMaxWidth()) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        SectionTitle("テーマ")
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            if (Glass.pinkTheme) "パステルピンクのグラスモーフィズム"
-                            else "モノクロ（初期設定）",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    Switch(
-                        checked = Glass.pinkTheme,
-                        onCheckedChange = { enabled ->
-                            Glass.pinkTheme = enabled
-                            context.getSharedPreferences("netting", android.content.Context.MODE_PRIVATE)
-                                .edit().putBoolean("pink_theme", enabled).apply()
-                        },
+                Column {
+                    SectionTitle("テーマ")
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        "現在: ${Glass.theme.label}" +
+                            if (Glass.theme == ThemeKind.MONOCHROME) "（初期設定）" else "",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                    Spacer(Modifier.height(10.dp))
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        ThemeKind.entries.forEach { kind ->
+                            FilterChip(
+                                selected = Glass.theme == kind,
+                                onClick = {
+                                    Glass.theme = kind
+                                    context.getSharedPreferences(
+                                        "netting", android.content.Context.MODE_PRIVATE
+                                    ).edit().putString("theme", kind.name).apply()
+                                },
+                                label = { Text(kind.label) },
+                            )
+                        }
+                    }
                 }
             }
         }

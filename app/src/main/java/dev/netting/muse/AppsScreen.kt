@@ -2,7 +2,14 @@ package dev.netting.muse
 
 import android.graphics.drawable.Drawable
 import android.widget.ImageView
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -84,6 +91,8 @@ class AppUsageState {
     val cache = mutableStateMapOf<Period, List<AppUsage>>()
     val bucketCache = mutableStateMapOf<Period, List<PeriodBucket>>()
     var selectedBucket by mutableStateOf<Int?>(null)
+    /** uid -> current total bps, sampled once a second for the list rows. */
+    var realtimeBps by mutableStateOf<Map<Int, Double>>(emptyMap())
 }
 
 @Composable
@@ -118,6 +127,21 @@ fun rememberAppUsageState(liveState: State<LiveState>): AppUsageState {
             state.error = "集計に失敗しました: ${e.message ?: e.javaClass.simpleName}"
         } finally {
             state.loading = false
+        }
+    }
+    val sampler = remember { RealtimeAppSampler(context.applicationContext) }
+    LaunchedEffect(usageAccess, state.period) {
+        if (!usageAccess) {
+            state.realtimeBps = emptyMap()
+            return@LaunchedEffect
+        }
+        while (true) {
+            val apps = state.cache[state.period] ?: emptyList()
+            if (apps.isNotEmpty()) {
+                val rows = withContext(Dispatchers.IO) { sampler.sample(apps) }
+                state.realtimeBps = rows.associate { it.uid to it.totalBps }
+            }
+            delay(1_000)
         }
     }
     return state
@@ -261,8 +285,6 @@ fun LazyListScope.appUsageItems(
                 }
             }
 
-            item { RealtimeAppsCard(allApps) }
-
             val buckets = state.bucketCache[period] ?: emptyList()
             if (buckets.isNotEmpty()) {
                 item {
@@ -334,7 +356,12 @@ fun LazyListScope.appUsageItems(
             }
 
             items(filtered, key = { "${it.uid}-${it.packageName}" }) { app ->
-                AppRow(app, totalAll) { state.selected = app }
+                AppRow(
+                    app = app,
+                    totalAll = totalAll,
+                    liveBps = state.realtimeBps[app.uid] ?: 0.0,
+                    modifier = Modifier.animateItem(),
+                ) { state.selected = app }
             }
 
             item {
@@ -350,9 +377,15 @@ fun LazyListScope.appUsageItems(
 }
 
 @Composable
-private fun AppRow(app: AppUsage, totalAll: Long, onClick: () -> Unit) {
+private fun AppRow(
+    app: AppUsage,
+    totalAll: Long,
+    liveBps: Double = 0.0,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
     GlassCard(
-        Modifier.fillMaxWidth(),
+        modifier.fillMaxWidth(),
         radius = 24.dp,
         contentPadding = PaddingValues(16.dp),
         onClick = onClick,
@@ -362,13 +395,30 @@ private fun AppRow(app: AppUsage, totalAll: Long, onClick: () -> Unit) {
                 AppIcon(app)
                 Spacer(Modifier.width(14.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(
-                        app.label,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            app.label,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false),
+                        )
+                        AnimatedVisibility(
+                            visible = liveBps >= 100.0,
+                            enter = fadeIn(tween(300)) + expandHorizontally(tween(300)),
+                            exit = fadeOut(tween(300)) + shrinkHorizontally(tween(300)),
+                        ) {
+                            Text(
+                                "  ● ${formatBps(liveBps)}",
+                                style = MaterialTheme.typography.labelMedium
+                                    .copy(fontFeatureSettings = "tnum"),
+                                fontWeight = FontWeight.ExtraBold,
+                                color = Glass.Violet,
+                                maxLines = 1,
+                            )
+                        }
+                    }
                     Text(
                         app.packageName ?: "UID ${app.uid}",
                         style = MaterialTheme.typography.bodySmall,
@@ -692,6 +742,10 @@ fun PeriodBarChart(
                             val fraction = bucket.total.toFloat() / maxTotal
                             val barHeight by animateFloatAsState(
                                 targetValue = (fraction * 104f).coerceAtLeast(4f),
+                                animationSpec = spring(
+                                    dampingRatio = 0.75f,
+                                    stiffness = 220f,
+                                ),
                                 label = "period-bar",
                             )
                             Column(

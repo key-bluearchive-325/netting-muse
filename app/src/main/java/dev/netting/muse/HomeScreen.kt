@@ -1,5 +1,8 @@
 package dev.netting.muse
 
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -80,18 +83,20 @@ fun rememberTodayUsage(liveState: State<LiveState>): TodayUsageState {
     return state
 }
 
-/** Everything except settings lives on one screen: live speed, connection,
- *  cumulative totals, then the per-app list (see AppsScreen). */
-fun LazyListScope.homeItems(
+/** Live-speed hero, at the very top of the main screen. */
+fun LazyListScope.heroItems(
     state: LiveState,
-    todayState: TodayUsageState,
     onResetSession: () -> Unit,
+) {
+    item { HeroCard(state, onResetSession) }
+}
+
+/** Connection / mobile radio / session card, below the per-app section. */
+fun LazyListScope.connectionItems(
+    state: LiveState,
     onRequestPhonePermission: () -> Unit,
-    onOpenUsageAccess: () -> Unit,
 ) {
     val net = state.network
-    val today = todayState.today
-        item { HeroCard(state, onResetSession) }
 
         item {
             // Connection, mobile radio and session total in one card.
@@ -153,52 +158,93 @@ fun LazyListScope.homeItems(
             }
         }
 
-        item {
-            GlassCard(Modifier.fillMaxWidth()) {
-                Column {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        SectionTitle("累計使用量", Modifier.weight(1f))
-                        if (net.usageAccess) {
-                            IconButton(onClick = { todayState.refreshKey++ }) {
-                                Icon(Icons.Filled.Refresh, contentDescription = "今日の使用量を更新")
-                            }
+}
+
+/** Compact cumulative totals, kept small at the bottom of the main screen. */
+fun LazyListScope.cumulativeItems(
+    state: LiveState,
+    todayState: TodayUsageState,
+    onOpenUsageAccess: () -> Unit,
+) {
+    val net = state.network
+    val today = todayState.today
+    item {
+        GlassCard(
+            Modifier.fillMaxWidth(),
+            radius = 24.dp,
+            contentPadding = PaddingValues(horizontal = 18.dp, vertical = 14.dp),
+        ) {
+            Column {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        "累計使用量",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.weight(1f),
+                    )
+                    if (net.usageAccess) {
+                        IconButton(
+                            onClick = { todayState.refreshKey++ },
+                            modifier = Modifier.size(32.dp),
+                        ) {
+                            Icon(
+                                Icons.Filled.Refresh,
+                                contentDescription = "今日の使用量を更新",
+                                modifier = Modifier.size(18.dp),
+                            )
                         }
                     }
-                    Spacer(Modifier.height(4.dp))
-                    InfoRow("このセッション", formatBytes(state.sessionTotal))
-                    InfoRow(
-                        "　Wi-Fi等 / モバイル",
-                        "${formatBytes(state.sessionWifiDown + state.sessionWifiUp)} / " +
-                            formatBytes(state.sessionMobileDown + state.sessionMobileUp)
+                }
+                Row(Modifier.fillMaxWidth()) {
+                    CompactTotal("セッション", formatBytes(state.sessionTotal), Modifier.weight(1f))
+                    CompactTotal("端末起動後", formatBytes(state.bootTotal), Modifier.weight(1f))
+                    CompactTotal(
+                        "今日",
+                        if (today != null) formatBytes(today!!.first + today!!.second) else "—",
+                        Modifier.weight(1f),
                     )
-                    InfoRow("端末起動後", formatBytes(state.bootTotal))
-                    InfoRow("　受信 ↓ / 送信 ↑", "${formatBytes(state.bootDown)} / ${formatBytes(state.bootUp)}")
-                    Spacer(Modifier.height(10.dp))
-                    SplitBar(
-                        wifi = state.bootWifiDown + state.bootWifiUp,
-                        mobile = state.bootMobileDown + state.bootMobileUp,
-                    )
-                    Spacer(Modifier.height(14.dp))
-                    if (today != null) {
-                        val (wifiToday, mobileToday) = today!!
-                        InfoRow("今日（0時から）", formatBytes(wifiToday + mobileToday))
-                        SplitBar(wifi = wifiToday, mobile = mobileToday)
-                    } else {
+                }
+                Spacer(Modifier.height(8.dp))
+                SplitBar(
+                    wifi = state.bootWifiDown + state.bootWifiUp,
+                    mobile = state.bootMobileDown + state.bootMobileUp,
+                )
+                if (today == null) {
+                    Spacer(Modifier.height(8.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            "今日の使用量とアプリ別集計には「使用状況へのアクセス」が必要です。",
-                            style = MaterialTheme.typography.bodyMedium,
+                            "今日の使用量には使用状況へのアクセスが必要です。",
+                            style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.weight(1f),
                         )
-                        Spacer(Modifier.height(10.dp))
-                        FilledTonalButton(
-                            onClick = onOpenUsageAccess,
-                            shape = RoundedCornerShape(50),
-                        ) { Text("使用状況へのアクセスを開く") }
+                        TextButton(onClick = onOpenUsageAccess) { Text("開く") }
                     }
                 }
             }
         }
+    }
+}
 
+@Composable
+private fun CompactTotal(label: String, value: String, modifier: Modifier = Modifier) {
+    Column(modifier) {
+        Text(
+            label,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text(
+            value,
+            style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
+            fontWeight = FontWeight.ExtraBold,
+            maxLines = 1,
+        )
+    }
+}
+
+fun LazyListScope.connectionChipsItem(state: LiveState) {
+    val net = state.network
         item {
             val chips = buildList {
                 if (net.isVpn) add("VPN接続中")
@@ -216,6 +262,22 @@ fun LazyListScope.homeItems(
 
 @Composable
 private fun HeroCard(state: LiveState, onResetSession: () -> Unit) {
+    // Tween the displayed numbers so 0.5 s samples glide instead of jumping.
+    val animatedTotal by animateFloatAsState(
+        targetValue = state.totalBps.toFloat(),
+        animationSpec = tween(durationMillis = 450, easing = FastOutSlowInEasing),
+        label = "total-bps",
+    )
+    val animatedDown by animateFloatAsState(
+        targetValue = state.downBps.toFloat(),
+        animationSpec = tween(durationMillis = 450, easing = FastOutSlowInEasing),
+        label = "down-bps",
+    )
+    val animatedUp by animateFloatAsState(
+        targetValue = state.upBps.toFloat(),
+        animationSpec = tween(durationMillis = 450, easing = FastOutSlowInEasing),
+        label = "up-bps",
+    )
     GlassCard(Modifier.fillMaxWidth(), radius = 32.dp, contentPadding = PaddingValues(22.dp)) {
         Column {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -229,7 +291,7 @@ private fun HeroCard(state: LiveState, onResetSession: () -> Unit) {
             }
             Spacer(Modifier.height(8.dp))
             Text(
-                formatBps(state.totalBps),
+                formatBps(animatedTotal.toDouble()),
                 style = MaterialTheme.typography.displayMedium.copy(
                     fontSize = 44.sp,
                     fontWeight = FontWeight.ExtraBold,
@@ -241,11 +303,11 @@ private fun HeroCard(state: LiveState, onResetSession: () -> Unit) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 SpeedPill(
                     Modifier.weight(1f), Icons.Filled.ArrowDownward, "受信",
-                    formatBps(state.downBps), Glass.Down,
+                    formatBps(animatedDown.toDouble()), Glass.Down,
                 )
                 SpeedPill(
                     Modifier.weight(1f), Icons.Filled.ArrowUpward, "送信",
-                    formatBps(state.upBps), Glass.Up,
+                    formatBps(animatedUp.toDouble()), Glass.Up,
                 )
             }
             Spacer(Modifier.height(16.dp))
@@ -375,12 +437,14 @@ private fun StatCard(
 @Composable
 private fun SpeedChart(down: List<Double>, up: List<Double>, modifier: Modifier) {
     val gridColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
+    // Animate the scale so the chart rescales smoothly instead of snapping.
+    val animatedMax by animateFloatAsState(
+        targetValue = (maxOf(down.maxOrNull() ?: 0.0, up.maxOrNull() ?: 0.0, 1_000.0) * 1.15).toFloat(),
+        animationSpec = tween(durationMillis = 600, easing = FastOutSlowInEasing),
+        label = "chart-max",
+    )
     Canvas(modifier) {
-        val maxValue = maxOf(
-            down.maxOrNull() ?: 0.0,
-            up.maxOrNull() ?: 0.0,
-            1_000.0,
-        ) * 1.15
+        val maxValue = animatedMax.toDouble().coerceAtLeast(1.0)
         // Grid
         for (i in 0..3) {
             val y = size.height * i / 3f
@@ -400,7 +464,15 @@ private fun SpeedChart(down: List<Double>, up: List<Double>, modifier: Modifier)
         fun linePath(pts: List<Offset>): Path = Path().apply {
             if (pts.isNotEmpty()) {
                 moveTo(pts.first().x, pts.first().y)
-                pts.drop(1).forEach { lineTo(it.x, it.y) }
+                // Smooth curve through midpoints for a liquid feel.
+                for (i in 1 until pts.size) {
+                    val prev = pts[i - 1]
+                    val cur = pts[i]
+                    val midX = (prev.x + cur.x) / 2f
+                    val midY = (prev.y + cur.y) / 2f
+                    quadraticBezierTo(prev.x, prev.y, midX, midY)
+                }
+                lineTo(pts.last().x, pts.last().y)
             }
         }
         val downPts = points(down)

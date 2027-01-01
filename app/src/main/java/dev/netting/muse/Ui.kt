@@ -52,45 +52,107 @@ import androidx.compose.ui.unit.dp
  * floating pill tab bar. Material 3 supplies the colour roles, typography,
  * shapes and components (segmented buttons, buttons, sheets, search field).
  */
-object Glass {
-    /**
-     * Theme switch. Monochrome is the default; pastel pink glassmorphism
-     * (frosted glass, soft glow, pastel palette with hints of pink, smooth
-     * rounded shapes) can be turned on in settings. Every accent in the UI
-     * reads from here, so flipping this recolours the whole app.
-     */
-    var pinkTheme by mutableStateOf(false)
+/** Selectable glass themes. Monochrome is the default. */
+enum class ThemeKind(val label: String) {
+    MONOCHROME("モノクロ"),
+    PASTEL_PINK("パステルピンク"),
+    OCEAN("オーシャン"),
+    SUNSET("サンセット"),
+    MINT("ミント"),
+    LAVENDER("ラベンダー"),
+}
 
-    val Cyan: Color get() = if (pinkTheme) Color(0xFFFFB7D5) else Color(0xFFD9D9D9)
-    val Blue: Color get() = if (pinkTheme) Color(0xFFC9B8FF) else Color(0xFF9E9E9E)
-    val Violet: Color get() = if (pinkTheme) Color(0xFFF28BB4) else Color(0xFF757575)
-    val Pink: Color get() = if (pinkTheme) Color(0xFFFF8FAB) else Color(0xFFBDBDBD)
-    val Mint: Color get() = if (pinkTheme) Color(0xFFB8EAD9) else Color(0xFFE0E0E0)
-    val Amber: Color get() = if (pinkTheme) Color(0xFFFFD6A5) else Color(0xFF8A8A8A)
+object Glass {
+    var theme by mutableStateOf(ThemeKind.MONOCHROME)
+
+    // Accent palette per theme: (Cyan, Blue, Violet, Pink, Mint, Amber)
+    private val palette: List<Color>
+        get() = when (theme) {
+            ThemeKind.MONOCHROME -> listOf(
+                Color(0xFFD9D9D9), Color(0xFF9E9E9E), Color(0xFF757575),
+                Color(0xFFBDBDBD), Color(0xFFE0E0E0), Color(0xFF8A8A8A),
+            )
+            ThemeKind.PASTEL_PINK -> listOf(
+                Color(0xFFFFB7D5), Color(0xFFC9B8FF), Color(0xFFF28BB4),
+                Color(0xFFFF8FAB), Color(0xFFB8EAD9), Color(0xFFFFD6A5),
+            )
+            ThemeKind.OCEAN -> listOf(
+                Color(0xFF38E1FF), Color(0xFF3D7BFF), Color(0xFF2EC4B6),
+                Color(0xFF4CC9F0), Color(0xFF3DFFC0), Color(0xFF90E0EF),
+            )
+            ThemeKind.SUNSET -> listOf(
+                Color(0xFFFFC24D), Color(0xFFFF7B54), Color(0xFF9D4EDD),
+                Color(0xFFFF6EC7), Color(0xFFFFD6A5), Color(0xFFFF9E00),
+            )
+            ThemeKind.MINT -> listOf(
+                Color(0xFF3DFFC0), Color(0xFF2EC4B6), Color(0xFF57CC99),
+                Color(0xFF80ED99), Color(0xFFC7F9CC), Color(0xFF38A3A5),
+            )
+            ThemeKind.LAVENDER -> listOf(
+                Color(0xFFC9B8FF), Color(0xFF9D8CFF), Color(0xFF7C6CFF),
+                Color(0xFFE0AAFF), Color(0xFFB8EAD9), Color(0xFFFFC8DD),
+            )
+        }
+
+    val Cyan: Color get() = palette[0]
+    val Blue: Color get() = palette[1]
+    val Violet: Color get() = palette[2]
+    val Pink: Color get() = palette[3]
+    val Mint: Color get() = palette[4]
+    val Amber: Color get() = palette[5]
     val Down: Color get() = Cyan
     val Up: Color get() = Violet
     val Wifi: Color get() = Cyan
     val Mobile: Color get() = Violet
+
+    /** Material primary colour matching the theme. */
+    val primary: Color
+        get() = when (theme) {
+            ThemeKind.MONOCHROME -> Color(0xFF424242)
+            ThemeKind.PASTEL_PINK -> Color(0xFFE85D8A)
+            ThemeKind.OCEAN -> Color(0xFF0077B6)
+            ThemeKind.SUNSET -> Color(0xFFE85D3D)
+            ThemeKind.MINT -> Color(0xFF1B9E77)
+            ThemeKind.LAVENDER -> Color(0xFF7C6CFF)
+        }
 }
 
 @Composable
 fun LiquidBackground(modifier: Modifier = Modifier) {
     val dark = isSystemInDarkTheme()
-    val pink = Glass.pinkTheme
-    val base = when {
-        pink && dark -> Brush.verticalGradient(
-            listOf(Color(0xFF241019), Color(0xFF33182A), Color(0xFF241430))
-        )
-        pink -> Brush.verticalGradient(
-            listOf(Color(0xFFFFF5F8), Color(0xFFFFE4EF), Color(0xFFF3E8FF))
-        )
-        dark -> Brush.verticalGradient(
+    val baseColors: List<Color> = when (Glass.theme) {
+        ThemeKind.MONOCHROME -> if (dark) {
             listOf(Color(0xFF0A0A0A), Color(0xFF161616), Color(0xFF1F1F1F))
-        )
-        else -> Brush.verticalGradient(
+        } else {
             listOf(Color(0xFFFAFAFA), Color(0xFFF0F0F0), Color(0xFFE6E6E6))
-        )
+        }
+        ThemeKind.PASTEL_PINK -> if (dark) {
+            listOf(Color(0xFF241019), Color(0xFF33182A), Color(0xFF241430))
+        } else {
+            listOf(Color(0xFFFFF5F8), Color(0xFFFFE4EF), Color(0xFFF3E8FF))
+        }
+        ThemeKind.OCEAN -> if (dark) {
+            listOf(Color(0xFF04121F), Color(0xFF07293D), Color(0xFF0A1E3C))
+        } else {
+            listOf(Color(0xFFE3F6FF), Color(0xFFDFF3FF), Color(0xFFE0FFF4))
+        }
+        ThemeKind.SUNSET -> if (dark) {
+            listOf(Color(0xFF1F0E14), Color(0xFF33182A), Color(0xFF2A1430))
+        } else {
+            listOf(Color(0xFFFFF3E0), Color(0xFFFFE0E6), Color(0xFFF3E8FF))
+        }
+        ThemeKind.MINT -> if (dark) {
+            listOf(Color(0xFF06150F), Color(0xFF0C241A), Color(0xFF10231C))
+        } else {
+            listOf(Color(0xFFF0FFF6), Color(0xFFE0FFF0), Color(0xFFE8FFF8))
+        }
+        ThemeKind.LAVENDER -> if (dark) {
+            listOf(Color(0xFF140F2A), Color(0xFF1E1638), Color(0xFF241430))
+        } else {
+            listOf(Color(0xFFF5F0FF), Color(0xFFEDE7FF), Color(0xFFFFEAF6))
+        }
     }
+    val base = Brush.verticalGradient(baseColors)
     // Slowly drifting light, like sun through liquid glass. Material 3
     // components float on top of this backdrop.
     val drift = rememberInfiniteTransition(label = "liquid")

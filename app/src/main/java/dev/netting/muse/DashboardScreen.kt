@@ -13,8 +13,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 
 /**
- * The one main screen: live speed, connection, battery, cumulative totals
- * and the per-app usage list, all in a single scroll. Only settings
+ * The one main screen: live speed, per-app usage, connection and
+ * compact cumulative totals, all in a single scroll. Only settings
  * (permissions / device details) live on their own screen.
  */
 @Composable
@@ -38,12 +38,9 @@ fun DashboardScreen(
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        homeItems(
+        heroItems(
             state = liveState.value,
-            todayState = todayState,
             onResetSession = onResetSession,
-            onRequestPhonePermission = onRequestPhonePermission,
-            onOpenUsageAccess = onOpenUsageAccess,
         )
         appUsageItems(
             state = appState,
@@ -52,6 +49,16 @@ fun DashboardScreen(
             onOpenUsageAccess = onOpenUsageAccess,
             onRequestShizuku = onRequestShizuku,
             onGrantWithShizuku = onGrantWithShizuku,
+        )
+        connectionItems(
+            state = liveState.value,
+            onRequestPhonePermission = onRequestPhonePermission,
+        )
+        connectionChipsItem(liveState.value)
+        cumulativeItems(
+            state = liveState.value,
+            todayState = todayState,
+            onOpenUsageAccess = onOpenUsageAccess,
         )
     }
 

@@ -99,6 +99,13 @@ class MainActivity : ComponentActivity() {
         }
         Glass.gradientsEnabled = prefs.getBoolean("gradients", false)
         Glass.allWhiteText = prefs.getBoolean("all_white_text", false)
+        Glass.customFontPath = prefs.getString("custom_font_path", null)
+        Glass.customFontName = prefs.getString("custom_font_name", null)
+        Glass.fontKind = try {
+            FontKind.valueOf(prefs.getString("font", FontKind.DEFAULT.name)!!)
+        } catch (e: Exception) {
+            FontKind.DEFAULT
+        }
         Glass.reduceEffects = prefs.getBoolean("reduce_effects", false)
         enableEdgeToEdge()
         registerDisplayInfoListener()
@@ -179,29 +186,57 @@ private fun NettingTheme(content: @Composable () -> Unit) {
         onSecondaryContainer = if (Glass.allWhiteText) Color.White
         else baseScheme.onSecondaryContainer,
     )
+    val fontFamily = when (Glass.fontKind) {
+        FontKind.DEFAULT -> androidx.compose.ui.text.font.FontFamily.Default
+        FontKind.SANS -> androidx.compose.ui.text.font.FontFamily.SansSerif
+        FontKind.SERIF -> androidx.compose.ui.text.font.FontFamily.Serif
+        FontKind.MONO -> androidx.compose.ui.text.font.FontFamily.Monospace
+        FontKind.CURSIVE -> androidx.compose.ui.text.font.FontFamily.Cursive
+        FontKind.CUSTOM -> {
+            // Reference the original file via its persisted URI; Compose
+            // needs a File, so stream it into a temporary cache file only.
+            val uriString = Glass.customFontPath
+            try {
+                val uri = android.net.Uri.parse(uriString)
+                val tmp = java.io.File(context.cacheDir, "custom_font.tmp")
+                context.contentResolver.openInputStream(uri)?.use { input ->
+                    tmp.outputStream().use { output -> input.copyTo(output) }
+                } ?: throw IllegalStateException("cannot open font")
+                androidx.compose.ui.text.font.FontFamily(
+                    androidx.compose.ui.text.font.Font(tmp)
+                )
+            } catch (e: Exception) {
+                androidx.compose.ui.text.font.FontFamily.Default
+            }
+        }
+    }
     MaterialTheme(
         colorScheme = scheme,
         typography = Typography(
             bodyLarge = Typography().bodyLarge.copy(
-                fontSize = 17.sp, lineHeight = 25.sp, fontWeight = FontWeight.Medium,
+                fontSize = 17.sp, lineHeight = 25.sp, fontWeight = FontWeight.Medium, fontFamily = fontFamily,
             ),
             bodyMedium = Typography().bodyMedium.copy(
-                fontSize = 15.sp, lineHeight = 22.sp, fontWeight = FontWeight.Medium,
+                fontSize = 15.sp, lineHeight = 22.sp, fontWeight = FontWeight.Medium, fontFamily = fontFamily,
             ),
             bodySmall = Typography().bodySmall.copy(
-                fontSize = 13.5.sp, lineHeight = 19.sp, fontWeight = FontWeight.Medium,
+                fontSize = 13.5.sp, lineHeight = 19.sp, fontWeight = FontWeight.Medium, fontFamily = fontFamily,
             ),
             labelLarge = Typography().labelLarge.copy(
-                fontSize = 15.sp, fontWeight = FontWeight.Bold,
+                fontSize = 15.sp, fontWeight = FontWeight.Bold, fontFamily = fontFamily,
             ),
             labelMedium = Typography().labelMedium.copy(
-                fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+                fontSize = 13.sp, fontWeight = FontWeight.SemiBold, fontFamily = fontFamily,
             ),
             labelSmall = Typography().labelSmall.copy(
-                fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+                fontSize = 12.sp, fontWeight = FontWeight.SemiBold, fontFamily = fontFamily,
             ),
+            headlineSmall = Typography().headlineSmall.copy(fontFamily = fontFamily),
+            headlineMedium = Typography().headlineMedium.copy(fontFamily = fontFamily),
+            titleLarge = Typography().titleLarge.copy(fontFamily = fontFamily),
+            titleMedium = Typography().titleMedium.copy(fontFamily = fontFamily),
             titleSmall = Typography().titleSmall.copy(
-                fontSize = 15.sp, fontWeight = FontWeight.Bold,
+                fontSize = 15.sp, fontWeight = FontWeight.Bold, fontFamily = fontFamily,
             ),
         ),
         shapes = Shapes(
@@ -460,7 +495,7 @@ private fun BottomNav(selected: Tab, onSelect: (Tab) -> Unit) {
                     Row(
                         modifier = Modifier
                             .weight(1f)
-                            .height(52.dp)
+                            .height(46.dp)
                             .clip(RoundedCornerShape(50))
                             .background(
                                 if (isSelected) {

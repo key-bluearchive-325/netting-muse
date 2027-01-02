@@ -70,7 +70,22 @@ enum class ThemeKind(val label: String) {
     RED_BLUE("レッドブルー"),
 }
 
+enum class FontKind(val label: String) {
+    DEFAULT("デフォルト"),
+    SANS("ゴシック"),
+    SERIF("明朝"),
+    MONO("等幅"),
+    CURSIVE("手書き風"),
+    CUSTOM("カスタム"),
+}
+
 object Glass {
+    var fontKind by mutableStateOf(FontKind.DEFAULT)
+
+    /** Path of the user-picked font file (ttf/otf) in internal storage. */
+    var customFontPath by mutableStateOf<String?>(null)
+    var customFontName by mutableStateOf<String?>(null)
+
     var theme by mutableStateOf(ThemeKind.MONOCHROME)
 
     /** Gradients are off by default; flat colours until enabled in settings. */

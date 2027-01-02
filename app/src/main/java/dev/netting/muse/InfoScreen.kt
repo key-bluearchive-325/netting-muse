@@ -4,6 +4,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -62,8 +64,8 @@ fun InfoScreen(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+        contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 6.dp, bottom = 18.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         item {
             Column {
@@ -109,6 +111,91 @@ fun InfoScreen(
                                 label = { Text(kind.label) },
                             )
                         }
+                    }
+                    Spacer(Modifier.height(14.dp))
+                    SectionTitle("フォント")
+                    Spacer(Modifier.height(10.dp))
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        FontKind.entries.forEach { kind ->
+                            FilterChip(
+                                selected = Glass.fontKind == kind,
+                                onClick = {
+                                    Glass.fontKind = kind
+                                    context.getSharedPreferences(
+                                        "netting", android.content.Context.MODE_PRIVATE
+                                    ).edit().putString("font", kind.name).apply()
+                                },
+                                label = { Text(kind.label) },
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    val fontLauncher = rememberLauncherForActivityResult(
+                        ActivityResultContracts.OpenDocument()
+                    ) { uri ->
+                        if (uri != null) {
+                            try {
+                                val name = context.contentResolver.query(
+                                    uri, null, null, null, null
+                                )?.use { cursor ->
+                                    val idx = cursor.getColumnIndex(
+                                        android.provider.OpenableColumns.DISPLAY_NAME
+                                    )
+                                    if (cursor.moveToFirst() && idx >= 0) {
+                                        cursor.getString(idx)
+                                    } else {
+                                        null
+                                    }
+                                } ?: "custom_font"
+                                // No copy: keep a persistable reference to
+                                // the original file.
+                                try {
+                                    context.contentResolver
+                                        .takePersistableUriPermission(
+                                            uri,
+                                            android.content.Intent
+                                                .FLAG_GRANT_READ_URI_PERMISSION,
+                                        )
+                                } catch (e: Exception) { /* provider may not offer it */ }
+                                Glass.customFontPath = uri.toString()
+                                Glass.customFontName = name
+                                Glass.fontKind = FontKind.CUSTOM
+                                context.getSharedPreferences(
+                                    "netting", android.content.Context.MODE_PRIVATE
+                                ).edit()
+                                    .putString("custom_font_path", uri.toString())
+                                    .putString("custom_font_name", name)
+                                    .putString("font", FontKind.CUSTOM.name)
+                                    .apply()
+                            } catch (e: Exception) {
+                                // Keep previous font on failure.
+                            }
+                        }
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        FilledTonalButton(
+                            onClick = {
+                                fontLauncher.launch(
+                                    arrayOf(
+                                        "font/ttf", "font/otf",
+                                        "application/x-font-ttf",
+                                        "application/x-font-otf",
+                                        "application/octet-stream",
+                                    )
+                                )
+                            },
+                        ) { Text("フォントファイルを選ぶ（ttf / otf）") }
+                    }
+                    if (Glass.customFontName != null) {
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            "カスタム: ${Glass.customFontName}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
                     Spacer(Modifier.height(14.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {

@@ -172,7 +172,7 @@ fun LazyListScope.cumulativeItems(
         GlassCard(
             Modifier.fillMaxWidth(),
             radius = 24.dp,
-            contentPadding = PaddingValues(horizontal = 18.dp, vertical = 14.dp),
+            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
         ) {
             Column {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -262,7 +262,7 @@ fun LazyListScope.connectionChipsItem(state: LiveState) {
 
 @Composable
 private fun HeroCard(state: LiveState, onResetSession: () -> Unit) {
-    GlassCard(Modifier.fillMaxWidth(), radius = 28.dp, contentPadding = PaddingValues(16.dp)) {
+    GlassCard(Modifier.fillMaxWidth(), radius = 24.dp, contentPadding = PaddingValues(12.dp)) {
         Column {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
@@ -294,7 +294,7 @@ private fun HeroCard(state: LiveState, onResetSession: () -> Unit) {
                 )
             }
             Spacer(Modifier.height(10.dp))
-            SpeedChart(state.historyDown, state.historyUp, Modifier.fillMaxWidth().height(52.dp))
+            SpeedChart(state.historyDown, state.historyUp, Modifier.fillMaxWidth().height(42.dp))
             Row(Modifier.fillMaxWidth()) {
                 Text(
                     "直近60秒",
@@ -367,7 +367,7 @@ private fun StatCard(
     value: String,
     sub: String,
 ) {
-    GlassCard(modifier, radius = 26.dp, contentPadding = PaddingValues(18.dp)) {
+    GlassCard(modifier, radius = 22.dp, contentPadding = PaddingValues(14.dp)) {
         Column {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(

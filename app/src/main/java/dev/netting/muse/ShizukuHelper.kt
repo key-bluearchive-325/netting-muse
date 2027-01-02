@@ -82,6 +82,26 @@ object ShizukuHelper {
         }
     }
 
+    /** Runs a shell command via Shizuku and returns its stdout, or null. */
+    fun runShellOutput(command: String): String? {
+        return try {
+            val service = IShizukuService.Stub.asInterface(Shizuku.getBinder())
+                ?: return null
+            val remote: IRemoteProcess = service.newProcess(
+                arrayOf("sh", "-c", command), null, null
+            ) ?: return null
+            val constructor = ShizukuRemoteProcess::class.java
+                .getDeclaredConstructor(IRemoteProcess::class.java)
+            constructor.isAccessible = true
+            val process = constructor.newInstance(remote) as Process
+            val out = process.inputStream.bufferedReader().readText()
+            process.waitFor()
+            out
+        } catch (e: Throwable) {
+            null
+        }
+    }
+
     private fun runShell(command: String): Int {
         return try {
             // Shizuku 13 removed the public Shizuku.newProcess() helper, so go

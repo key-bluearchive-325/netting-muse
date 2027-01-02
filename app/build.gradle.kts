@@ -12,16 +12,31 @@ android {
         applicationId = "dev.netting.muse"
         minSdk = 26
         targetSdk = 35
-        versionCode = 12
-        versionName = "0.3.2"
+        versionCode = 13
+        versionName = "0.3.3"
+    }
+
+    signingConfigs {
+        create("releaseKey") {
+            // Same keystore as the manual builds, so auto-updates install
+            // over existing installs (no certificate mismatch).
+            storeFile = file("../manual/debug.keystore").also { ks ->
+                if (!ks.exists()) {
+                    val encoded = file("../manual/debug.keystore.b64").readText()
+                    ks.writeBytes(java.util.Base64.getMimeDecoder().decode(encoded))
+                }
+            }
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
-            // Sideloadable build signed with the debug key.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName("releaseKey")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"

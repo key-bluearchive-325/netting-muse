@@ -684,7 +684,7 @@ class RealtimeAppSampler(private val context: Context) {
             val tx = TrafficStats.getUidTxBytes(app.uid)
             if (rx >= 0 && tx >= 0) {
                 counters[app.uid] = rx to tx
-                if (app.uid != Process.myUid()) supportedOthers++
+                if (app.uid != Process.myUid() && rx + tx > 0) supportedOthers++
             }
         }
         if (uidCountersSupported == null && apps.size > 1) {
@@ -702,6 +702,10 @@ class RealtimeAppSampler(private val context: Context) {
                 }
             }
             prevUidCounters = counters
+        } else if (ShizukuHelper.permissionGranted &&
+            sampleKernelCounters(apps, dtSec, raw)
+        ) {
+            // Kernel per-UID counters via Shizuku: true realtime values.
         } else {
             // Fallback: diff NetworkStats totals for the last few minutes.
             val totals = queryUidTotals(
@@ -728,6 +732,47 @@ class RealtimeAppSampler(private val context: Context) {
         }.filter { it.totalBps >= 100.0 }
             .sortedByDescending { it.totalBps }
             .take(8)
+    }
+
+    private var prevKernelCounters: Map<Int, Pair<Long, Long>> = emptyMap()
+
+    /**
+     * Reads /proc/net/xt_qtaguid/stats through Shizuku (shell UID can read
+     * it; apps cannot). Columns: idx iface acct_tag uid_tag cnt_set
+     * rx_bytes rx_packets tx_bytes tx_packets ...
+     * Returns false when the file is unavailable (eBPF-only devices).
+     */
+    private fun sampleKernelCounters(
+        apps: List<AppUsage>,
+        dtSec: Double,
+        raw: HashMap<Int, Pair<Double, Double>>,
+    ): Boolean {
+        val out = ShizukuHelper.runShellOutput("cat /proc/net/xt_qtaguid/stats")
+            ?: return false
+        if (out.isBlank()) return false
+        val wanted = apps.map { it.uid }.toSet()
+        val totals = HashMap<Int, Pair<Long, Long>>()
+        for (line in out.lineSequence()) {
+            val cols = line.trim().split(Regex("\\s+"))
+            if (cols.size < 9) continue
+            val uid = cols[3].toIntOrNull() ?: continue
+            if (uid !in wanted) continue
+            val rx = cols[5].toLongOrNull() ?: continue
+            val tx = cols[7].toLongOrNull() ?: continue
+            val prev = totals[uid] ?: (0L to 0L)
+            totals[uid] = (prev.first + rx) to (prev.second + tx)
+        }
+        if (totals.isEmpty()) return false
+        if (dtSec > 0) {
+            for ((uid, cur) in totals) {
+                val prev = prevKernelCounters[uid] ?: continue
+                val down = (cur.first - prev.first).coerceAtLeast(0) * 8.0 / dtSec
+                val up = (cur.second - prev.second).coerceAtLeast(0) * 8.0 / dtSec
+                raw[uid] = down to up
+            }
+        }
+        prevKernelCounters = totals
+        return true
     }
 
     private fun queryUidTotals(

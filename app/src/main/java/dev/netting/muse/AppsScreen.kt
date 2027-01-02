@@ -129,6 +129,18 @@ fun rememberAppUsageState(liveState: State<LiveState>): AppUsageState {
             state.loading = false
         }
     }
+    // Auto-refresh the per-app totals every 15 seconds.
+    LaunchedEffect(usageAccess) {
+        if (!usageAccess) return@LaunchedEffect
+        while (true) {
+            delay(15_000)
+            if (!state.loading) {
+                state.cache.remove(state.period)
+                state.bucketCache.remove(state.period)
+                state.refreshKey++
+            }
+        }
+    }
     val sampler = remember { RealtimeAppSampler(context.applicationContext) }
     LaunchedEffect(usageAccess, state.period) {
         if (!usageAccess) {

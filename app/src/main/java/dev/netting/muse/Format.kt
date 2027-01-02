@@ -8,6 +8,7 @@ import kotlin.math.abs
 fun formatBps(bps: Double): String {
     val bytesPerSec = (if (bps.isNaN() || bps < 0) 0.0 else bps) / 8.0
     return when {
+        bytesPerSec < 0.5 -> "0"
         bytesPerSec < 1_000 -> String.format(Locale.US, "%.0f B/s", bytesPerSec)
         bytesPerSec < 1_000_000 -> String.format(Locale.US, "%.1f KB/s", bytesPerSec / 1_000)
         bytesPerSec < 1_000_000_000 -> String.format(Locale.US, "%.2f MB/s", bytesPerSec / 1_000_000)

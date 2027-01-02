@@ -134,6 +134,30 @@ fun InfoScreen(
                             },
                         )
                     }
+                    Spacer(Modifier.height(14.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                "文字を全て白くする",
+                                style = MaterialTheme.typography.bodyLarge,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                            Text(
+                                "テーマ色の文字も含めて真っ白にします",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Switch(
+                            checked = Glass.allWhiteText,
+                            onCheckedChange = { enabled ->
+                                Glass.allWhiteText = enabled
+                                context.getSharedPreferences(
+                                    "netting", android.content.Context.MODE_PRIVATE
+                                ).edit().putBoolean("all_white_text", enabled).apply()
+                            },
+                        )
+                    }
 
                 }
             }

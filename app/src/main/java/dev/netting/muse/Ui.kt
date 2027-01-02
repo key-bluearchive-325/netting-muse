@@ -76,6 +76,9 @@ object Glass {
     /** Gradients are off by default; flat colours until enabled in settings. */
     var gradientsEnabled by mutableStateOf(false)
 
+    /** All text pure white, ignoring theme accent colours. */
+    var allWhiteText by mutableStateOf(false)
+
     /** Accessibility: fall back to fully opaque surfaces, no glass. */
     var reduceEffects by mutableStateOf(false)
 
@@ -284,51 +287,6 @@ fun GlassCard(
     if (onClick != null) boxModifier = boxModifier.clickable { onClick() }
 
     Box(boxModifier) {
-        Box(
-            Modifier
-                .align(Alignment.TopCenter)
-                .padding(horizontal = radius)
-                .fillMaxWidth()
-                .height(1.5.dp)
-                .background(
-                    glassBrush(
-                        listOf(
-                            Color.Transparent,
-                            Color.White.copy(alpha = if (dark) 0.75f else 0.95f),
-                            Color.Transparent,
-                        )
-                    )
-                )
-        )
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .height(64.dp)
-                .background(
-                    glassBrushV(
-                        listOf(
-                            Color.White.copy(alpha = if (dark) 0.14f else 0.30f),
-                            Color.Transparent,
-                        )
-                    )
-                )
-        )
-        Box(
-            Modifier
-                .align(Alignment.BottomCenter)
-                .padding(horizontal = radius)
-                .fillMaxWidth()
-                .height(1.dp)
-                .background(
-                    glassBrush(
-                        listOf(
-                            Color.Transparent,
-                            Glass.Cyan.copy(alpha = if (dark) 0.35f else 0.45f),
-                            Color.Transparent,
-                        )
-                    )
-                )
-        )
         Box(Modifier.padding(contentPadding)) { content() }
     }
 }

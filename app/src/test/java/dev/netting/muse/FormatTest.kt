@@ -5,7 +5,7 @@ import org.junit.Test
 
 class FormatTest {
     @Test fun bpsUnits() {
-        assertEquals("0 B/s", formatBps(0.0))
+        assertEquals("0", formatBps(0.0))
         assertEquals("125 B/s", formatBps(1_000.0))
         assertEquals("1.0 KB/s", formatBps(8_000.0))
         assertEquals("1.54 MB/s", formatBps(12_340_000.0))

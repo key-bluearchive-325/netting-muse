@@ -98,6 +98,7 @@ class MainActivity : ComponentActivity() {
             else ThemeKind.MONOCHROME
         }
         Glass.gradientsEnabled = prefs.getBoolean("gradients", false)
+        Glass.allWhiteText = prefs.getBoolean("all_white_text", false)
         Glass.reduceEffects = prefs.getBoolean("reduce_effects", false)
         enableEdgeToEdge()
         registerDisplayInfoListener()
@@ -169,10 +170,14 @@ private fun NettingTheme(content: @Composable () -> Unit) {
         onPrimary = if (monoDark) Color(0xFF111111) else Color.White,
         secondary = Glass.Violet,
         tertiary = Glass.Pink,
-        onSurface = if (dark) Color.White else baseScheme.onSurface,
-        onSurfaceVariant = if (dark) Color.White.copy(alpha = 0.92f)
-        else baseScheme.onSurfaceVariant,
-        onBackground = if (dark) Color.White else baseScheme.onBackground,
+        onSurface = Color.White,
+        onSurfaceVariant = if (Glass.allWhiteText) Color.White
+        else Color.White.copy(alpha = 0.92f),
+        onBackground = Color.White,
+        onPrimaryContainer = if (Glass.allWhiteText) Color.White
+        else baseScheme.onPrimaryContainer,
+        onSecondaryContainer = if (Glass.allWhiteText) Color.White
+        else baseScheme.onSecondaryContainer,
     )
     MaterialTheme(
         colorScheme = scheme,
@@ -414,9 +419,11 @@ private fun Header(liveState: androidx.compose.runtime.State<LiveState>) {
                 style = MaterialTheme.typography.headlineMedium.copy(
                     fontSize = 20.sp,
                     fontWeight = FontWeight.ExtraBold,
-                    brush = glassBrush(
-                        listOf(Glass.Cyan, Glass.Violet, Glass.Pink)
-                    ),
+                    brush = if (Glass.allWhiteText) {
+                        glassBrush(listOf(Color.White, Color.White))
+                    } else {
+                        glassBrush(listOf(Glass.Cyan, Glass.Violet, Glass.Pink))
+                    },
                 ),
             )
         }

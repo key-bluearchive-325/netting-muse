@@ -32,6 +32,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -123,7 +124,7 @@ fun AppDetailScreen(
                                     style = MaterialTheme.typography.labelLarge
                                         .copy(fontFeatureSettings = "tnum"),
                                     fontWeight = FontWeight.ExtraBold,
-                                    color = Glass.Violet,
+                                    color = if (Glass.allWhiteText) Color.White else Glass.Violet,
                                     maxLines = 1,
                                 )
                             }

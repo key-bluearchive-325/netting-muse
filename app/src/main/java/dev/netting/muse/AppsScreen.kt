@@ -440,7 +440,7 @@ private fun AppRow(
                                 style = MaterialTheme.typography.labelMedium
                                     .copy(fontFeatureSettings = "tnum"),
                                 fontWeight = FontWeight.ExtraBold,
-                                color = Glass.Violet,
+                                color = if (Glass.allWhiteText) Color.White else Glass.Violet,
                                 maxLines = 1,
                             )
                         }

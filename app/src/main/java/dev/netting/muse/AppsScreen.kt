@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
@@ -129,16 +130,26 @@ fun rememberAppUsageState(liveState: State<LiveState>): AppUsageState {
             state.loading = false
         }
     }
-    // Auto-refresh the per-app totals every 15 seconds.
-    LaunchedEffect(usageAccess) {
+    // Auto-refresh the per-app totals every second.
+    LaunchedEffect(usageAccess, state.period) {
         if (!usageAccess) return@LaunchedEffect
+        var tick = 0
         while (true) {
-            delay(15_000)
-            if (!state.loading) {
-                state.cache.remove(state.period)
-                state.bucketCache.remove(state.period)
-                state.refreshKey++
-            }
+            delay(1_000)
+            tick++
+            try {
+                val result = withContext(Dispatchers.IO) {
+                    queryAppUsage(
+                        context, state.period.startTime(), System.currentTimeMillis()
+                    )
+                }
+                state.cache[state.period] = result
+                if (tick % 15 == 0) {
+                    state.bucketCache[state.period] = withContext(Dispatchers.IO) {
+                        queryPeriodBuckets(context, state.period)
+                    }
+                }
+            } catch (e: Exception) { /* keep previous values */ }
         }
     }
     val sampler = remember { RealtimeAppSampler(context.applicationContext) }
@@ -757,6 +768,7 @@ fun PeriodBarChart(
                             Column(
                                 Modifier
                                     .weight(1f)
+                                    .fillMaxHeight()
                                     .clickable { onSelect(index) }
                                     .padding(horizontal = 1.5.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally,

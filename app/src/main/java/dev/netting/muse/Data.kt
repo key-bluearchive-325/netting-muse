@@ -692,7 +692,12 @@ class RealtimeAppSampler(private val context: Context) {
         }
 
         val raw = HashMap<Int, Pair<Double, Double>>()
-        if (uidCountersSupported == true) {
+        // Shizuku kernel counters first: TrafficStats per-UID values are
+        // zero/stale for other apps on modern Android.
+        val viaShizuku = ShizukuHelper.permissionGranted &&
+            (sampleKernelCounters(apps, dtSec, raw) ||
+                sampleDumpsysCounters(apps, dtSec, raw))
+        if (!viaShizuku && uidCountersSupported == true) {
             if (dtSec > 0) {
                 for ((uid, cur) in counters) {
                     val prev = prevUidCounters[uid] ?: continue
@@ -702,12 +707,8 @@ class RealtimeAppSampler(private val context: Context) {
                 }
             }
             prevUidCounters = counters
-        } else if (ShizukuHelper.permissionGranted &&
-            sampleKernelCounters(apps, dtSec, raw)
-        ) {
-            // Kernel per-UID counters via Shizuku: true realtime values.
-        } else {
-            // Fallback: diff NetworkStats totals for the last few minutes.
+        } else if (!viaShizuku) {
+            // Fallback: diff NetworkStats totals for the last minute.
             val totals = queryUidTotals(
                 context,
                 System.currentTimeMillis() - 60_000,
@@ -772,6 +773,50 @@ class RealtimeAppSampler(private val context: Context) {
             }
         }
         prevKernelCounters = totals
+        return true
+    }
+
+    private var prevDumpsysCounters: Map<Int, Pair<Long, Long>> = emptyMap()
+
+    /**
+     * Parses `dumpsys netstats detail` through Shizuku. Lines carry
+     * uid=..., rxBytes=..., txBytes=... per bucket; summing per UID and
+     * diffing each second gives per-app realtime speeds on eBPF devices
+     * where xt_qtaguid no longer exists.
+     */
+    private fun sampleDumpsysCounters(
+        apps: List<AppUsage>,
+        dtSec: Double,
+        raw: HashMap<Int, Pair<Double, Double>>,
+    ): Boolean {
+        val out = ShizukuHelper.runShellOutput("dumpsys netstats detail")
+            ?: return false
+        if (out.isBlank()) return false
+        val wanted = apps.map { it.uid }.toSet()
+        val totals = HashMap<Int, Pair<Long, Long>>()
+        val uidRe = Regex("uid=(\\d+)")
+        val rxRe = Regex("rxBytes=(\\d+)")
+        val txRe = Regex("txBytes=(\\d+)")
+        var currentUid: Int? = null
+        for (line in out.lineSequence()) {
+            uidRe.find(line)?.let { currentUid = it.groupValues[1].toIntOrNull() }
+            val uid = currentUid ?: continue
+            if (uid !in wanted) continue
+            val rx = rxRe.find(line)?.groupValues?.get(1)?.toLongOrNull() ?: continue
+            val tx = txRe.find(line)?.groupValues?.get(1)?.toLongOrNull() ?: 0L
+            val prev = totals[uid] ?: (0L to 0L)
+            totals[uid] = (prev.first + rx) to (prev.second + tx)
+        }
+        if (totals.isEmpty()) return false
+        if (dtSec > 0) {
+            for ((uid, cur) in totals) {
+                val prev = prevDumpsysCounters[uid] ?: continue
+                val down = (cur.first - prev.first).coerceAtLeast(0) * 8.0 / dtSec
+                val up = (cur.second - prev.second).coerceAtLeast(0) * 8.0 / dtSec
+                raw[uid] = down to up
+            }
+        }
+        prevDumpsysCounters = totals
         return true
     }
 

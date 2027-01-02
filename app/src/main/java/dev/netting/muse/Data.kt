@@ -18,6 +18,9 @@ import android.os.BatteryManager
 import android.os.Build
 import android.os.Process
 import android.os.SystemClock
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import android.telephony.TelephonyManager
 import java.io.File
 import java.util.Calendar
@@ -663,6 +666,10 @@ data class RealtimeAppUsage(
  * (1 s sampling); on devices where those are unsupported for other apps it
  * falls back to diffing NetworkStats totals over a recent window.
  */
+object SamplerDiag {
+    var method by mutableStateOf("未計測")
+}
+
 class RealtimeAppSampler(private val context: Context) {
     private var prevUidCounters: Map<Int, Pair<Long, Long>> = emptyMap()
     private var prevUidTotals: Map<Int, Pair<Long, Long>> = emptyMap()
@@ -694,9 +701,17 @@ class RealtimeAppSampler(private val context: Context) {
         val raw = HashMap<Int, Pair<Double, Double>>()
         // Shizuku kernel counters first: TrafficStats per-UID values are
         // zero/stale for other apps on modern Android.
-        val viaShizuku = ShizukuHelper.permissionGranted &&
-            (sampleKernelCounters(apps, dtSec, raw) ||
-                sampleDumpsysCounters(apps, dtSec, raw))
+        val viaKernel = ShizukuHelper.permissionGranted &&
+            sampleKernelCounters(apps, dtSec, raw)
+        val viaDumpsys = !viaKernel && ShizukuHelper.permissionGranted &&
+            sampleDumpsysCounters(apps, dtSec, raw)
+        val viaShizuku = viaKernel || viaDumpsys
+        SamplerDiag.method = when {
+            viaKernel -> "Shizuku・カーネルカウンタ"
+            viaDumpsys -> "Shizuku・netstats"
+            uidCountersSupported == true -> "TrafficStats"
+            else -> "使用量統計（遅延あり）"
+        }
         if (!viaShizuku && uidCountersSupported == true) {
             if (dtSec > 0) {
                 for ((uid, cur) in counters) {
@@ -797,15 +812,34 @@ class RealtimeAppSampler(private val context: Context) {
         val uidRe = Regex("uid=(\\d+)")
         val rxRe = Regex("rxBytes=(\\d+)")
         val txRe = Regex("txBytes=(\\d+)")
+        val setRe = Regex("set=(\\w+)")
+        val tagRe = Regex("tag=(0x[0-9a-fA-F]+)")
+        val startRe = Regex("bucketStart=(\\d+)")
         var currentUid: Int? = null
+        var currentKey = ""
+        // Keep only the newest bucket per uid+set+tag to avoid double
+        // counting history buckets.
+        val latest = HashMap<String, Triple<Long, Long, Long>>()
         for (line in out.lineSequence()) {
-            uidRe.find(line)?.let { currentUid = it.groupValues[1].toIntOrNull() }
+            uidRe.find(line)?.let {
+                currentUid = it.groupValues[1].toIntOrNull()
+                currentKey = "${currentUid}|${setRe.find(line)?.groupValues?.get(1)}|" +
+                    "${tagRe.find(line)?.groupValues?.get(1)}"
+            }
             val uid = currentUid ?: continue
             if (uid !in wanted) continue
             val rx = rxRe.find(line)?.groupValues?.get(1)?.toLongOrNull() ?: continue
             val tx = txRe.find(line)?.groupValues?.get(1)?.toLongOrNull() ?: 0L
+            val start = startRe.find(line)?.groupValues?.get(1)?.toLongOrNull() ?: 0L
+            val existing = latest[currentKey]
+            if (existing == null || start >= existing.first) {
+                latest[currentKey] = Triple(start, rx, tx)
+            }
+        }
+        for ((key, value) in latest) {
+            val uid = key.substringBefore("|").toIntOrNull() ?: continue
             val prev = totals[uid] ?: (0L to 0L)
-            totals[uid] = (prev.first + rx) to (prev.second + tx)
+            totals[uid] = (prev.first + value.second) to (prev.second + value.third)
         }
         if (totals.isEmpty()) return false
         if (dtSec > 0) {

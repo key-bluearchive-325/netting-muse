@@ -147,8 +147,8 @@ def main():
         "-o", resources_apk,
         "-I", ANDROID_JAR,
         "--manifest", manifest_out,
-        "--version-code", "14",
-        "--version-name", "0.3.4",
+        "--version-code", "15",
+        "--version-name", "0.3.5",
         "--min-sdk-version", "26",
         "--target-sdk-version", "35",
         "--auto-add-overlay",
@@ -239,7 +239,7 @@ def main():
 
     out_dir = PROJECT.parent / "your_files"
     out_dir.mkdir(exist_ok=True)
-    final_apk = out_dir / "Netting-0.3.4.apk"
+    final_apk = out_dir / "Netting-0.3.5.apk"
     run([
         BUILD_TOOLS / "apksigner", "sign",
         "--ks", keystore, "--ks-pass", "pass:android", "--key-pass", "pass:android",

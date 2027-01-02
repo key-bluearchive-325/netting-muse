@@ -10,6 +10,9 @@ import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -750,8 +753,20 @@ fun PeriodBarChart(
                     }
 
                     // Bars
+                    var chartWidthPx by remember { mutableIntStateOf(1) }
                     Row(
-                        Modifier.fillMaxWidth().height(96.dp),
+                        Modifier
+                            .fillMaxWidth()
+                            .height(96.dp)
+                            .onSizeChanged { chartWidthPx = it.width }
+                            .pointerInput(buckets.size) {
+                                detectHorizontalDragGestures { change, _ ->
+                                    val index = (change.position.x / chartWidthPx *
+                                        buckets.size).toInt()
+                                        .coerceIn(0, buckets.lastIndex)
+                                    onSelect(index)
+                                }
+                            },
                         verticalAlignment = Alignment.Bottom,
                     ) {
                         buckets.forEachIndexed { index, bucket ->

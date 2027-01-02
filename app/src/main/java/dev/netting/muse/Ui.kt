@@ -154,7 +154,7 @@ fun glassBrushV(colors: List<Color>): Brush =
 
 @Composable
 fun LiquidBackground(modifier: Modifier = Modifier) {
-    val dark = isSystemInDarkTheme()
+    val dark = true
     val baseColors: List<Color> = when (Glass.theme) {
         ThemeKind.MONOCHROME -> if (dark) {
             listOf(Color(0xFF0A0A0A), Color(0xFF161616), Color(0xFF1F1F1F))
@@ -248,7 +248,7 @@ fun GlassCard(
     onClick: (() -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
-    val dark = isSystemInDarkTheme()
+    val dark = true
     val shape = RoundedCornerShape(radius)
     val fill = if (dark) {
         glassBrushV(
@@ -340,7 +340,7 @@ fun GlassChip(
     icon: ImageVector? = null,
     accent: Color = Glass.Cyan,
 ) {
-    val dark = isSystemInDarkTheme()
+    val dark = true
     Row(
         modifier = modifier
             .clip(RoundedCornerShape(50))

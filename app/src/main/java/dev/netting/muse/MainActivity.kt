@@ -153,7 +153,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun NettingTheme(content: @Composable () -> Unit) {
     val context = LocalContext.current
-    val dark = isSystemInDarkTheme()
+    val dark = true // white text on dark glass by default
     val baseScheme = when {
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && dark ->
             dynamicDarkColorScheme(context)

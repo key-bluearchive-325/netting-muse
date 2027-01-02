@@ -14,8 +14,8 @@ android {
         applicationId = "dev.netting.muse"
         minSdk = 26
         targetSdk = 35
-        versionCode = 14
-        versionName = "0.3.4"
+        versionCode = 15
+        versionName = "0.3.5"
     }
 
     signingConfigs {

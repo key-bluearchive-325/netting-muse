@@ -146,6 +146,7 @@ fun InfoScreen(
                     SectionTitle("アップデート")
                     Spacer(Modifier.height(6.dp))
                     InfoRow("現在のバージョン", currentVersion(context))
+                    InfoRow("アプリ別速度の計測方式", SamplerDiag.method)
                     Spacer(Modifier.height(8.dp))
                     var updateStatus by remember { mutableStateOf<String?>(null) }
                     var pendingUpdate by remember { mutableStateOf<UpdateInfo?>(null) }

@@ -27,6 +27,7 @@ android {
                 }
             }
             storePassword = "android"
+            storeType = "PKCS12"
             keyAlias = "androiddebugkey"
             keyPassword = "android"
         }

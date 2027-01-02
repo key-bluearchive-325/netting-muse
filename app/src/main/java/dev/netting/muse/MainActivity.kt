@@ -211,7 +211,12 @@ private fun NettingTheme(content: @Composable () -> Unit) {
             large = RoundedCornerShape(26.dp),
             extraLarge = RoundedCornerShape(32.dp),
         ),
-        content = content,
+        content = {
+            androidx.compose.runtime.CompositionLocalProvider(
+                androidx.compose.material3.LocalContentColor provides Color.White,
+                content = content,
+            )
+        },
     )
 }
 

@@ -1,5 +1,9 @@
 package dev.netting.muse
 
+import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -131,6 +135,71 @@ fun InfoScreen(
                         )
                     }
 
+                }
+            }
+        }
+
+        item {
+            GlassCard(Modifier.fillMaxWidth()) {
+                Column {
+                    val context = LocalContext.current
+                    SectionTitle("アップデート")
+                    Spacer(Modifier.height(6.dp))
+                    InfoRow("現在のバージョン", currentVersion(context))
+                    Spacer(Modifier.height(8.dp))
+                    var updateStatus by remember { mutableStateOf<String?>(null) }
+                    var pendingUpdate by remember { mutableStateOf<UpdateInfo?>(null) }
+                    var busy by remember { mutableStateOf(false) }
+                    val scope = rememberCoroutineScope()
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        FilledTonalButton(
+                            enabled = !busy,
+                            onClick = {
+                                busy = true
+                                updateStatus = "確認中…"
+                                scope.launch {
+                                    try {
+                                        val info = checkForUpdate(context)
+                                        pendingUpdate = info
+                                        updateStatus = if (info != null) {
+                                            "Netting ${info.version} があります"
+                                        } else {
+                                            "最新です"
+                                        }
+                                    } catch (e: Exception) {
+                                        updateStatus = "確認できませんでした"
+                                    }
+                                    busy = false
+                                }
+                            },
+                        ) { Text("アップデートを確認") }
+                        val info = pendingUpdate
+                        if (info != null) {
+                            Spacer(Modifier.width(10.dp))
+                            Button(
+                                enabled = !busy,
+                                onClick = {
+                                    busy = true
+                                    scope.launch {
+                                        try {
+                                            downloadAndInstall(context, info)
+                                        } catch (e: Exception) {
+                                            updateStatus = "ダウンロードできませんでした"
+                                        }
+                                        busy = false
+                                    }
+                                },
+                            ) { Text("更新する") }
+                        }
+                    }
+                    if (updateStatus != null) {
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            updateStatus!!,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
             }
         }

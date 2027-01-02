@@ -306,21 +306,8 @@ private fun HeroCard(state: LiveState, onResetSession: () -> Unit) {
                 Spacer(Modifier.width(12.dp))
                 LegendDot(Glass.Up, "送信")
             }
-            Spacer(Modifier.height(12.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        "ピーク ↓${formatBps(state.peakDownBps)} / ↑${formatBps(state.peakUpBps)}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Text(
-                        "平均 ↓${formatBps(state.avgDownBps)} / ↑${formatBps(state.avgUpBps)}" +
-                            " ・ 経過 ${formatElapsed(state.sessionElapsedMs)}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+            Row(Modifier.fillMaxWidth()) {
+                Spacer(Modifier.weight(1f))
                 TextButton(onClick = onResetSession) {
                     Icon(Icons.Filled.RestartAlt, contentDescription = null, Modifier.size(18.dp))
                     Spacer(Modifier.width(4.dp))

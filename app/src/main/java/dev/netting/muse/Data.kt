@@ -706,7 +706,7 @@ class RealtimeAppSampler(private val context: Context) {
             // Fallback: diff NetworkStats totals for the last few minutes.
             val totals = queryUidTotals(
                 context,
-                System.currentTimeMillis() - 180_000,
+                System.currentTimeMillis() - 60_000,
                 System.currentTimeMillis(),
             )
             if (dtSec > 0 && prevUidTotals.isNotEmpty()) {
@@ -721,12 +721,9 @@ class RealtimeAppSampler(private val context: Context) {
         }
         prevTimeMs = now
 
+        // No smoothing: the raw 1-second counter difference.
         return apps.map { app ->
-            val (rawDown, rawUp) = raw[app.uid] ?: (0.0 to 0.0)
-            val prev = smoothed[app.uid] ?: (0.0 to 0.0)
-            val down = 0.55 * rawDown + 0.45 * prev.first
-            val up = 0.55 * rawUp + 0.45 * prev.second
-            smoothed[app.uid] = down to up
+            val (down, up) = raw[app.uid] ?: (0.0 to 0.0)
             RealtimeAppUsage(app.uid, app.label, app.packageName, app.isSystem, down, up)
         }.filter { it.totalBps >= 100.0 }
             .sortedByDescending { it.totalBps }

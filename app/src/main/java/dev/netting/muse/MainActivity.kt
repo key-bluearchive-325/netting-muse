@@ -47,6 +47,8 @@ import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
@@ -218,6 +220,49 @@ private fun NettingApp() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var tab by remember { mutableStateOf(Tab.MAIN) }
+    var updateInfo by remember { mutableStateOf<UpdateInfo?>(null) }
+    var updating by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        updateInfo = try {
+            checkForUpdate(context)
+        } catch (e: Exception) {
+            null
+        }
+    }
+    updateInfo?.let { info ->
+        AlertDialog(
+            onDismissRequest = { if (!updating) updateInfo = null },
+            title = { Text("アップデートがあります") },
+            text = {
+                Text(
+                    "Netting ${info.version}" +
+                        if (info.notes.isNotBlank()) "\n${info.notes}" else ""
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = !updating,
+                    onClick = {
+                        updating = true
+                        scope.launch {
+                            try {
+                                downloadAndInstall(context, info)
+                            } catch (e: Exception) {
+                                // Installer never opened; keep dialog for retry.
+                            }
+                            updating = false
+                        }
+                    },
+                ) { Text(if (updating) "ダウンロード中…" else "更新する") }
+            },
+            dismissButton = {
+                TextButton(
+                    enabled = !updating,
+                    onClick = { updateInfo = null },
+                ) { Text("あとで") }
+            },
+        )
+    }
     var shizukuMessage by remember { mutableStateOf<String?>(null) }
 
     val sampler = remember { LiveSampler(context.applicationContext) }
